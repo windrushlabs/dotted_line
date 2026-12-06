@@ -1,0 +1,23 @@
+<%= form_with model: [ signature_request, new_artifact ], class: "dl-form-grid" do |form| %>
+  <div class="dl-form-row">
+    <div class="dl-field-group">
+      <%= form.label :label, "Label", class: "dl-label" %>
+      <%= form.text_field :label, class: "dl-input", placeholder: "Dock Delivery Photo 1" %>
+    </div>
+    <div class="dl-field-group">
+      <%= form.label :kind, "Artifact Kind", class: "dl-label" %>
+      <%= form.select :kind, DottedLine::EvidenceArtifact.kinds.keys.map { |k| [ k.titleize, k ] }, {}, class: "dl-select" %>
+    </div>
+    <div class="dl-field-group">
+      <%= form.label :file, "File", class: "dl-label" %>
+      <%= form.file_field :file, required: true, class: "dl-input" %>
+    </div>
+  </div>
+  <div class="dl-field-group">
+    <%= form.label :notes, "Notes (Optional)", class: "dl-label" %>
+    <%= form.text_field :notes, class: "dl-input", placeholder: "Delivered to Bay 4, intact pallet seal" %>
+  </div>
+  <div class="dl-actions">
+    <%= form.submit "Attach Evidence", class: "dl-btn" %>
+  </div>
+<% end %>

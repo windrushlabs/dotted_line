@@ -1,0 +1,14 @@
+<% content_for :title, "#{@signature_request.title} — #{DottedLine.configuration.app_name}" %>
+
+<% if key_auth_pending? %>
+  <% content_for :main_class, "dl-main-narrow" %>
+  <%= render "key_auth_gate" %>
+<% elsif otp_pending? %>
+  <% content_for :main_class, "dl-main-narrow" %>
+  <%= render "otp_gate" %>
+<% elsif @signer.can_sign? %>
+  <%= render "active_signing" %>
+<% else %>
+  <% content_for :main_class, "dl-main-narrow" %>
+  <%= render "summary" %>
+<% end %>

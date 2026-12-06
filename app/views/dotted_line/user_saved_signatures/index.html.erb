@@ -1,0 +1,95 @@
+<% content_for :title, "Saved Signatures — #{DottedLine.configuration.app_name}" %>
+
+<div
+  data-controller="dl-saved-signature"
+  data-dl-saved-signature-default-name-value="<%= current_user_display_name %>"
+  data-action="dl-signature-pad:apply@window->dl-saved-signature#applySignature"
+>
+  <div class="dl-page-head">
+    <div>
+      <h1 class="dl-page-title">Saved Signatures</h1>
+      <p class="dl-subtitle">Manage reusable signatures and initials for <strong><%= current_user_email_address %></strong>.</p>
+    </div>
+  </div>
+
+  <div class="dl-card">
+    <h2 class="dl-card-title">Add Saved Signature</h2>
+    <%= render "dotted_line/shared/form_errors", record: @saved_signature %>
+
+    <%= form_with model: @saved_signature, url: user_saved_signatures_path, class: "dl-form-grid" do |form| %>
+      <div class="dl-form-row">
+        <div class="dl-field-group">
+          <%= form.label :label, "Label", class: "dl-label" %>
+          <%= form.text_field :label, required: true, class: "dl-input", placeholder: "Formal Blue Ink Signature" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :kind, "Kind", class: "dl-label" %>
+          <%= form.select :kind, DottedLine::SavedSignature.kinds.keys.map { |k| [ k.titleize, k ] }, {}, class: "dl-select", data: { dl_saved_signature_target: "kindSelect" } %>
+        </div>
+      </div>
+
+      <div class="dl-field-group">
+        <%= form.label :text_value, "Typed Name or Initials (Optional)", class: "dl-label" %>
+        <%= form.text_field :text_value, autocomplete: "name", class: "dl-input", placeholder: "Alexandria Montgomery-Chen", data: { dl_saved_signature_target: "textValueInput" } %>
+      </div>
+
+      <div class="dl-field-group">
+        <span class="dl-label">Drawn or Wet-Ink Photo Signature</span>
+        <%= form.hidden_field :signature_data, data: { dl_saved_signature_target: "signatureDataInput" } %>
+        <div class="dl-type-preview" style="min-height: 84px; margin-bottom: 10px;">
+          <img
+            alt="Captured signature preview"
+            src="<%= @saved_signature.signature_data %>"
+            class="<%= @saved_signature.signature_data.present? ? "" : "dl-hidden" %>"
+            style="max-width: 100%; max-height: 96px;"
+            data-dl-saved-signature-target="previewImg"
+          >
+          <span class="dl-help <%= @saved_signature.signature_data.present? ? "dl-hidden" : "" %>" data-dl-saved-signature-target="previewPlaceholder">No signature image captured yet.</span>
+        </div>
+        <div class="dl-actions">
+          <button type="button" class="dl-btn" data-action="dl-saved-signature#openPad">Draw, Type, or Upload Photo</button>
+        </div>
+      </div>
+
+      <div class="dl-actions">
+        <%= form.submit "Save Signature", class: "dl-btn dl-btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @saved_signatures.any? %>
+    <div class="dl-card">
+      <h2 class="dl-card-title">Your Saved Signatures</h2>
+      <div class="dl-table-wrap">
+        <table class="dl-table">
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Kind</th>
+              <th>Preview</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @saved_signatures.each do |saved| %>
+              <tr>
+                <td><strong><%= saved.label %></strong></td>
+                <td><%= saved.kind.titleize %></td>
+                <td>
+                  <% if saved.signature_data.present? %>
+                    <img src="<%= saved.signature_data %>" alt="<%= saved.label %>" style="max-height: 40px;">
+                  <% else %>
+                    <%= saved.text_value %>
+                  <% end %>
+                </td>
+                <td><%= button_to "Remove", user_saved_signature_path(saved), method: :delete, class: "dl-btn dl-btn-sm" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<%= render "dotted_line/shared/signature_pad" %>

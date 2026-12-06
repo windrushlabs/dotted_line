@@ -1,0 +1,26 @@
+<%= form_with model: signature_request, class: "dl-form-grid" do |form| %>
+  <%= render "dotted_line/shared/form_errors", record: signature_request %>
+
+  <div class="dl-field-group">
+    <%= form.label :title, "Request Title", class: "dl-label" %>
+    <%= form.text_field :title, class: "dl-input", placeholder: "Acme Conglomerated Enterprises — Mutual NDA (defaults to PDF name)" %>
+  </div>
+
+  <div class="dl-field-group">
+    <%= form.label :message, "Message to Signers", class: "dl-label" %>
+    <%= form.text_area :message, class: "dl-textarea", placeholder: "Optional instructions included in the signature request email." %>
+  </div>
+
+  <div class="dl-field-group">
+    <%= form.label :original_pdf, "PDF Document", class: "dl-label" %>
+    <%= form.file_field :original_pdf, accept: "application/pdf", class: "dl-input" %>
+    <% if signature_request.original_pdf.attached? %>
+      <p class="dl-help">Current file: <%= signature_request.original_pdf.filename %></p>
+    <% end %>
+  </div>
+
+  <div class="dl-actions">
+    <%= form.submit(signature_request.persisted? ? "Update Request" : "Create Request", class: "dl-btn dl-btn-primary") %>
+    <%= link_to "Cancel", signature_request.persisted? ? signature_request_path(signature_request) : signature_requests_path, class: "dl-btn" %>
+  </div>
+<% end %>

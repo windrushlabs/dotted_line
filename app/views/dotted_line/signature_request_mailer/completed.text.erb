@@ -1,0 +1,12 @@
+All parties have signed "<%= @signature_request.title %>".
+The completed PDF (including the Certificate of Completion)<%= @signature_request.tsa_token.present? ? " and RFC 3161 timestamp token (.tsr)" : "" %> are attached to this email.
+
+Completed At (UTC): <%= @signature_request.completed_at&.utc&.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+Original PDF SHA-256: <%= @signature_request.original_sha256 %>
+Signed PDF SHA-256: <%= @signature_request.signed_sha256 %>
+Audit Chain Head SHA-256: <%= @signature_request.audit_chain_head_sha256 %>
+
+Signers:
+<% @signers.each do |signer| %>
+- <%= signer.name %> (<%= signer.email %>) — <%= signer.role %>, signed <%= signer.signed_at&.utc&.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+<% end %>

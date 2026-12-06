@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= content_for(:title).presence || DottedLine.configuration.app_name %></title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <%= stylesheet_link_tag "dotted_line/application" %>
+    <%= tag.script raw(dotted_line_importmap_json), type: "importmap", nonce: content_security_policy_nonce %>
+    <%= tag.script src: asset_path("dotted_line/application.js"), type: "module", nonce: content_security_policy_nonce %>
+  </head>
+  <body>
+    <div class="dl-shell">
+      <header class="dl-header">
+        <div class="dl-header-inner">
+          <span class="dl-brand">
+            <span class="dl-brand-dot" aria-hidden="true"></span>
+            <span><%= DottedLine.configuration.app_name %></span>
+          </span>
+        </div>
+      </header>
+
+      <main class="dl-main <%= content_for(:main_class) %>">
+        <%= render "dotted_line/shared/flashes" %>
+        <%= yield %>
+      </main>
+    </div>
+  </body>
+</html>

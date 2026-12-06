@@ -1,0 +1,112 @@
+<% draw_hint = local_assigns.fetch(:draw_hint, "Draw with your mouse, trackpad, or finger.") %>
+<% typed_input_id = local_assigns.fetch(:typed_input_id, "dl_typed_signature") %>
+<div data-controller="dl-signature-pad">
+  <dialog class="dl-dialog" data-dl-signature-pad-target="dialog" data-action="click->dl-signature-pad#backdropClose">
+    <div class="dl-dialog-head">
+      <h2 class="dl-dialog-title" data-dl-signature-pad-target="title">Add Signature</h2>
+      <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-signature-pad#close">&times;</button>
+    </div>
+
+    <div class="dl-dialog-body">
+      <div class="dl-tabs" role="tablist">
+        <button type="button" role="tab" class="dl-tab" aria-selected="true" data-dl-signature-pad-target="drawTab" data-action="dl-signature-pad#selectDraw">Draw</button>
+        <button type="button" role="tab" class="dl-tab" aria-selected="false" data-dl-signature-pad-target="typeTab" data-action="dl-signature-pad#selectType">Type</button>
+        <button type="button" role="tab" class="dl-tab" aria-selected="false" data-dl-signature-pad-target="photoTab" data-action="dl-signature-pad#selectPhoto">Photo</button>
+        <% if local_assigns[:saved_signatures].present? %>
+          <button type="button" role="tab" class="dl-tab" aria-selected="false" data-dl-signature-pad-target="savedTab" data-action="dl-signature-pad#selectSaved">Saved</button>
+        <% end %>
+      </div>
+
+      <div data-dl-signature-pad-target="drawPanel">
+        <canvas
+          class="dl-pad-canvas"
+          aria-label="Signature drawing area"
+          data-dl-signature-pad-target="canvas"
+          data-action="pointerdown->dl-signature-pad#pointerDown pointermove->dl-signature-pad#pointerMove pointerup->dl-signature-pad#pointerUp pointercancel->dl-signature-pad#pointerUp"
+        ></canvas>
+        <div class="dl-actions" style="margin-top: 8px; justify-content: space-between;">
+          <span class="dl-help"><%= draw_hint %></span>
+          <button type="button" class="dl-btn dl-btn-sm" data-action="dl-signature-pad#clear">Clear</button>
+        </div>
+      </div>
+
+      <div class="dl-hidden" data-dl-signature-pad-target="typePanel">
+        <div class="dl-field-group">
+          <label class="dl-label" for="<%= typed_input_id %>">Full Name or Initials</label>
+          <input
+            id="<%= typed_input_id %>"
+            type="text"
+            class="dl-input"
+            autocomplete="name"
+            data-dl-signature-pad-target="typedInput"
+            data-action="input->dl-signature-pad#updatePreview"
+          >
+        </div>
+        <div class="dl-type-preview" data-dl-signature-pad-target="typedPreview">Signature Preview</div>
+      </div>
+
+      <div class="dl-hidden dl-form-grid" data-dl-signature-pad-target="photoPanel">
+        <div class="dl-field-group">
+          <label class="dl-label" for="dl_photo_signature_input">Upload Photo of Signature on White Paper</label>
+          <input
+            id="dl_photo_signature_input"
+            type="file"
+            accept="image/*"
+            class="dl-input"
+            data-dl-signature-pad-target="photoInput"
+            data-action="change->dl-signature-pad#onPhotoSelected"
+          >
+          <p class="dl-help">Paper background is removed automatically while preserving ink color.</p>
+        </div>
+        <div class="dl-field-group">
+          <label class="dl-label" for="dl_paper_threshold">
+            Paper Threshold: <span class="dl-tabular" data-dl-signature-pad-target="thresholdValue">200</span>
+          </label>
+          <input
+            id="dl_paper_threshold"
+            type="range"
+            min="120"
+            max="245"
+            value="200"
+            data-dl-signature-pad-target="thresholdInput"
+            data-action="input->dl-signature-pad#onThresholdChange"
+          >
+        </div>
+        <div class="dl-type-preview" style="min-height: 96px;">
+          <img alt="Extracted signature preview" class="dl-hidden" style="max-width: 100%; max-height: 120px;" data-dl-signature-pad-target="photoPreview">
+        </div>
+      </div>
+
+      <% if local_assigns[:saved_signatures].present? %>
+        <div class="dl-hidden dl-form-grid" data-dl-signature-pad-target="savedPanel">
+          <% saved_signatures.each do |saved| %>
+            <button
+              type="button"
+              class="dl-btn"
+              aria-pressed="false"
+              data-dl-signature-pad-target="savedOption"
+              data-signature-data="<%= saved.signature_data %>"
+              data-text-value="<%= saved.text_value %>"
+              data-action="click->dl-signature-pad#chooseSaved"
+              style="justify-content: space-between; width: 100%;"
+            >
+              <span><%= saved.label %> (<%= saved.kind.titleize %>)</span>
+              <% if saved.signature_data.present? %>
+                <img src="<%= saved.signature_data %>" alt="<%= saved.label %>" style="max-height: 36px;">
+              <% else %>
+                <span><%= saved.text_value %></span>
+              <% end %>
+            </button>
+          <% end %>
+        </div>
+      <% end %>
+
+      <p class="dl-errors dl-hidden" style="margin-top: 12px; margin-bottom: 0;" data-dl-signature-pad-target="error" role="alert"></p>
+    </div>
+
+    <div class="dl-dialog-foot">
+      <button type="button" class="dl-btn" data-action="dl-signature-pad#close">Cancel</button>
+      <button type="button" class="dl-btn dl-btn-primary" data-action="dl-signature-pad#apply">Apply Signature</button>
+    </div>
+  </dialog>
+</div>

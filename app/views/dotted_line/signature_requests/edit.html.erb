@@ -1,0 +1,9 @@
+<% content_for :title, "Edit Signature Request — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <h1 class="dl-page-title">Edit Signature Request</h1>
+</div>
+
+<div class="dl-card">
+  <%= render "form", signature_request: @signature_request %>
+</div>

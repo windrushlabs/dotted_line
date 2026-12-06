@@ -1,0 +1,155 @@
+<% content_for :title, "#{@template.title} — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <div>
+    <h1 class="dl-page-title"><%= @template.title %></h1>
+    <% if @template.description.present? %>
+      <p class="dl-subtitle"><%= @template.description %></p>
+    <% end %>
+  </div>
+  <div class="dl-actions">
+    <div data-controller="dl-dialog">
+      <button type="button" class="dl-btn dl-btn-primary" data-action="dl-dialog#open">Use Template</button>
+      <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+        <div class="dl-dialog-head">
+          <h2 class="dl-dialog-title">Create Signature Request From Template</h2>
+          <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+        </div>
+        <%= form_with url: create_signature_request_template_path(@template), method: :post do |form| %>
+          <div class="dl-dialog-body dl-form-grid">
+            <div class="dl-field-group">
+              <%= form.label :title, "Request Title", class: "dl-label" %>
+              <%= form.text_field :title, value: @template.title, required: true, class: "dl-input" %>
+            </div>
+            <div class="dl-field-group">
+              <%= form.label :message, "Message to Signers", class: "dl-label" %>
+              <%= form.text_area :message, class: "dl-textarea", placeholder: "Please review and sign this document." %>
+            </div>
+            <% @template.roles.each_with_index do |role, idx| %>
+              <fieldset style="border: 1px solid var(--dl-border-subtle); border-radius: 8px; padding: 12px; margin: 0;">
+                <legend class="dl-label">Role: <%= role %></legend>
+                <input type="hidden" name="signers[][role]" value="<%= role %>">
+                <div class="dl-form-row">
+                  <div class="dl-field-group">
+                    <label class="dl-label" for="template_signer_name_<%= idx %>">Name</label>
+                    <input id="template_signer_name_<%= idx %>" type="text" name="signers[][name]" autocomplete="name" class="dl-input" placeholder="Alex Rivera">
+                  </div>
+                  <div class="dl-field-group">
+                    <label class="dl-label" for="template_signer_email_<%= idx %>">Email</label>
+                    <input id="template_signer_email_<%= idx %>" type="email" name="signers[][email]" autocomplete="email" class="dl-input" placeholder="alex@example.com">
+                  </div>
+                </div>
+                <div class="dl-form-row" style="margin-top: 10px;">
+                  <div class="dl-field-group">
+                    <label class="dl-label" for="template_signer_order_<%= idx %>">Signing Order</label>
+                    <input id="template_signer_order_<%= idx %>" type="number" name="signers[][signing_order]" value="<%= idx + 1 %>" min="1" class="dl-input">
+                  </div>
+                  <div class="dl-field-group">
+                    <label class="dl-label" for="template_signer_auth_<%= idx %>">Verification</label>
+                    <select id="template_signer_auth_<%= idx %>" name="signers[][auth_mode]" class="dl-select">
+                      <%= options_for_select(dotted_line_auth_mode_options) %>
+                    </select>
+                  </div>
+                  <div class="dl-field-group">
+                    <label class="dl-label" for="template_signer_phone_<%= idx %>">Phone (E.164, for SMS OTP)</label>
+                    <input id="template_signer_phone_<%= idx %>" type="tel" name="signers[][phone_number]" autocomplete="tel" class="dl-input" placeholder="+15551234567">
+                  </div>
+                </div>
+              </fieldset>
+            <% end %>
+          </div>
+          <div class="dl-dialog-foot">
+            <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+            <button type="submit" class="dl-btn dl-btn-primary">Create Draft Request</button>
+          </div>
+        <% end %>
+      </dialog>
+    </div>
+    <%= link_to "Edit", edit_template_path(@template), class: "dl-btn" %>
+    <div data-controller="dl-dialog">
+      <button type="button" class="dl-btn dl-btn-danger" data-action="dl-dialog#open">Delete</button>
+      <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+        <div class="dl-dialog-head">
+          <h2 class="dl-dialog-title">Delete Template</h2>
+          <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+        </div>
+        <div class="dl-dialog-body">
+          <p>Delete "<%= @template.title %>"? Existing signature requests created from this template will not be affected.</p>
+        </div>
+        <div class="dl-dialog-foot">
+          <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+          <%= button_to "Delete Template", template_path(@template), method: :delete, class: "dl-btn dl-btn-danger" %>
+        </div>
+      </dialog>
+    </div>
+  </div>
+</div>
+
+<% if @template.pdf.attached? %>
+  <div
+    class="dl-builder-layout"
+    data-controller="dl-builder"
+    data-dl-builder-mode-value="template"
+    data-dl-builder-pdf-url-value="<%= pdf_template_path(@template) %>"
+    data-dl-builder-worker-url-value="<%= asset_path("dotted_line/vendor/pdf.worker.min.js") %>"
+    data-dl-builder-wasm-assets-value="<%= dotted_line_pdfjs_wasm_assets.to_json %>"
+    data-dl-builder-fields-url-value="<%= template_fields_path(@template) %>"
+    data-dl-builder-fields-value="<%= dotted_line_serialize_fields(@fields).to_json %>"
+    data-dl-builder-signers-value="[]"
+  >
+    <aside class="dl-sidebar">
+      <div class="dl-card">
+        <h2 class="dl-card-title">Field Palette</h2>
+        <div class="dl-form-grid">
+          <div class="dl-field-group">
+            <label class="dl-label" for="dl_template_role">Signer Role</label>
+            <input id="dl_template_role" type="text" value="Signer" class="dl-input" data-dl-builder-target="roleInput">
+          </div>
+          <div class="dl-tool-grid">
+            <% DottedLine::Field.field_types.each_key do |field_type| %>
+              <button
+                type="button"
+                class="dl-tool-btn"
+                draggable="true"
+                aria-pressed="false"
+                data-field-type="<%= field_type %>"
+                data-dl-builder-target="toolBtn"
+                data-action="click->dl-builder#selectTool dragstart->dl-builder#dragToolStart"
+              >
+                <%= field_type.titleize %>
+              </button>
+            <% end %>
+          </div>
+          <p class="dl-help" data-dl-builder-target="statusText">Loading PDF...</p>
+          <p class="dl-help">Shortcuts: <strong>S</strong> signature, <strong>T</strong> text, <strong>D</strong> date, <strong>Esc</strong> clear.</p>
+        </div>
+      </div>
+
+      <div class="dl-card dl-hidden" data-dl-builder-target="inspector">
+        <h2 class="dl-card-title">Selected Field</h2>
+        <div class="dl-form-grid">
+          <div class="dl-field-group">
+            <label class="dl-label" for="dl_inspector_label">Label</label>
+            <input id="dl_inspector_label" type="text" class="dl-input" data-dl-builder-target="inspectorLabel" data-action="change->dl-builder#saveSelectedField">
+          </div>
+          <div class="dl-field-group">
+            <label class="dl-label" for="dl_inspector_role">Role</label>
+            <input id="dl_inspector_role" type="text" class="dl-input" data-dl-builder-target="inspectorRole" data-action="change->dl-builder#saveSelectedField">
+          </div>
+          <label class="dl-signer-pill">
+            <input type="checkbox" data-dl-builder-target="inspectorRequired" data-action="change->dl-builder#saveSelectedField">
+            <span>Required Field</span>
+          </label>
+          <button type="button" class="dl-btn dl-btn-danger dl-btn-sm" data-action="dl-builder#deleteSelectedField">Remove Field</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="dl-pdf-viewport" data-dl-builder-target="viewport" aria-label="Template PDF Preview"></section>
+  </div>
+<% else %>
+  <div class="dl-card dl-empty">
+    <p>Upload a PDF to start placing fields on this template.</p>
+    <%= link_to "Upload PDF", edit_template_path(@template), class: "dl-btn dl-btn-primary" %>
+  </div>
+<% end %>

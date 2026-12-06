@@ -1,0 +1,26 @@
+<%= form_with model: template, class: "dl-form-grid" do |form| %>
+  <%= render "dotted_line/shared/form_errors", record: template %>
+
+  <div class="dl-field-group">
+    <%= form.label :title, "Template Title", class: "dl-label" %>
+    <%= form.text_field :title, required: true, class: "dl-input", placeholder: "Master Services Agreement" %>
+  </div>
+
+  <div class="dl-field-group">
+    <%= form.label :description, "Description", class: "dl-label" %>
+    <%= form.text_area :description, class: "dl-textarea", placeholder: "Optional notes for your team." %>
+  </div>
+
+  <div class="dl-field-group">
+    <%= form.label :pdf, "PDF Document", class: "dl-label" %>
+    <%= form.file_field :pdf, accept: "application/pdf", class: "dl-input" %>
+    <% if template.pdf.attached? %>
+      <p class="dl-help">Current file: <%= template.pdf.filename %></p>
+    <% end %>
+  </div>
+
+  <div class="dl-actions">
+    <%= form.submit class: "dl-btn dl-btn-primary" %>
+    <%= link_to "Cancel", template.persisted? ? template_path(template) : templates_path, class: "dl-btn" %>
+  </div>
+<% end %>

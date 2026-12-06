@@ -1,0 +1,31 @@
+<h1 style="margin: 0 0 12px; font-size: 20px; font-weight: 600; color: #0f172a;">Document Completed</h1>
+
+<p style="margin: 0 0 16px;">All parties have signed <strong><%= @signature_request.title %></strong>. The completed PDF (including the Certificate of Completion)<%= @signature_request.tsa_token.present? ? " and RFC 3161 timestamp token (.tsr)" : "" %> are attached to this email.</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="margin: 16px 0; border-collapse: collapse; font-size: 13px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
+  <tr>
+    <td style="font-weight: 600; color: #475569; width: 38%;">Completed At (UTC)</td>
+    <td style="color: #0f172a; font-variant-numeric: tabular-nums;"><%= @signature_request.completed_at&.utc&.strftime("%Y-%m-%d %H:%M:%S UTC") %></td>
+  </tr>
+  <tr>
+    <td style="font-weight: 600; color: #475569;">Original PDF SHA-256</td>
+    <td style="color: #0f172a; word-break: break-all;"><%= @signature_request.original_sha256 %></td>
+  </tr>
+  <tr>
+    <td style="font-weight: 600; color: #475569;">Signed PDF SHA-256</td>
+    <td style="color: #0f172a; word-break: break-all;"><%= @signature_request.signed_sha256 %></td>
+  </tr>
+  <tr>
+    <td style="font-weight: 600; color: #475569;">Audit Chain Head SHA-256</td>
+    <td style="color: #0f172a; word-break: break-all;"><%= @signature_request.audit_chain_head_sha256 %></td>
+  </tr>
+</table>
+
+<h2 style="margin: 20px 0 8px; font-size: 15px; font-weight: 600; color: #0f172a;">Signers</h2>
+<ul style="margin: 0; padding-left: 18px; color: #334155; font-size: 14px;">
+  <% @signers.each do |signer| %>
+    <li style="margin-bottom: 4px;">
+      <strong><%= signer.name %></strong> (<%= signer.email %>) — <%= signer.role %>, signed <%= signer.signed_at&.utc&.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+    </li>
+  <% end %>
+</ul>

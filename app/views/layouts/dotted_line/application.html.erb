@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= content_for(:title).presence || DottedLine.configuration.app_name %></title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <%= stylesheet_link_tag "dotted_line/application" %>
+    <%= tag.script raw(dotted_line_importmap_json), type: "importmap", nonce: content_security_policy_nonce %>
+    <%= tag.script src: asset_path("dotted_line/application.js"), type: "module", nonce: content_security_policy_nonce %>
+  </head>
+  <body>
+    <div class="dl-shell">
+      <header class="dl-header">
+        <div class="dl-header-inner">
+          <%= link_to root_path, class: "dl-brand" do %>
+            <span class="dl-brand-dot" aria-hidden="true"></span>
+            <span><%= DottedLine.configuration.app_name %></span>
+          <% end %>
+          <nav class="dl-nav" aria-label="Primary Navigation">
+            <%= link_to "Requests", signature_requests_path, class: "dl-nav-link", aria: { current: (controller_name == "signature_requests" ? "page" : nil) } %>
+            <%= link_to "Templates", templates_path, class: "dl-nav-link", aria: { current: (controller_name == "templates" ? "page" : nil) } %>
+            <%= link_to "Signing Keys", signing_keys_path, class: "dl-nav-link", aria: { current: (controller_name == "signing_keys" ? "page" : nil) } %>
+          </nav>
+        </div>
+      </header>
+
+      <main class="dl-main">
+        <%= render "dotted_line/shared/flashes" %>
+        <%= yield %>
+      </main>
+    </div>
+  </body>
+</html>

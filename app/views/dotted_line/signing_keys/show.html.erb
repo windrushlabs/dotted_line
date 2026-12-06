@@ -1,0 +1,159 @@
+<% content_for :title, "#{@signing_key.label} — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <div>
+    <h1 class="dl-page-title"><%= @signing_key.label %></h1>
+    <p class="dl-subtitle">
+      <span class="<%= dotted_line_status_badge_class(@signing_key.status) %>"><%= @signing_key.status.titleize %></span>
+      <span>&middot; <%= @signing_key.owner_name %> (<%= @signing_key.owner_email %>)</span>
+    </p>
+  </div>
+
+  <div class="dl-actions">
+    <%= link_to "All Signing Keys", signing_keys_path, class: "dl-btn" %>
+
+    <% unless @signing_key.revoked? %>
+      <div data-controller="dl-dialog">
+        <button type="button" class="dl-btn dl-btn-danger" data-action="dl-dialog#open">Revoke Key</button>
+        <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+          <div class="dl-dialog-head">
+            <h2 class="dl-dialog-title">Revoke Signing Key</h2>
+            <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+          </div>
+          <%= form_with url: revoke_signing_key_path(@signing_key), method: :post do |form| %>
+            <div class="dl-dialog-body dl-form-grid">
+              <p style="margin: 0;">Revoking immediately blocks this key from creating new signatures. Historical signatures corroborated by an RFC 3161 timestamp before the effective revocation time remain valid.</p>
+              <div class="dl-field-group">
+                <%= form.label :reason, "Revocation Reason", class: "dl-label" %>
+                <%= form.select :reason,
+                  [
+                    [ "Lost", "lost" ],
+                    [ "Stolen", "stolen" ],
+                    [ "Compromised", "compromised" ],
+                    [ "Superseded", "superseded" ],
+                    [ "Other", "other" ]
+                  ],
+                  {},
+                  class: "dl-select" %>
+              </div>
+              <div class="dl-field-group">
+                <%= form.label :revoked_at, "Effective Revocation Time (UTC, Optional)", class: "dl-label" %>
+                <%= form.datetime_local_field :revoked_at, class: "dl-input" %>
+                <p class="dl-help">Leave blank to use the current time, or backdate to when the key was lost or compromised.</p>
+              </div>
+              <div class="dl-field-group">
+                <%= form.label :notes, "Notes (Optional)", class: "dl-label" %>
+                <%= form.text_area :notes, rows: 3, class: "dl-textarea", placeholder: "Incident reference or replacement details." %>
+              </div>
+            </div>
+            <div class="dl-dialog-foot">
+              <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+              <button type="submit" class="dl-btn dl-btn-danger">Confirm Revocation</button>
+            </div>
+          <% end %>
+        </dialog>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<div class="dl-card">
+  <h2 class="dl-card-title">Key Details</h2>
+  <dl class="dl-kv-list">
+    <dt>Key Type</dt>
+    <dd><%= dotted_line_key_type_label(@signing_key.key_type) %></dd>
+    <dt>Fingerprint SHA-256</dt>
+    <dd><%= @signing_key.fingerprint_sha256 %></dd>
+    <dt>Status</dt>
+    <dd><span class="<%= dotted_line_status_badge_class(@signing_key.status) %>"><%= @signing_key.status.titleize %></span></dd>
+    <% if @signing_key.credential_id.present? %>
+      <dt>WebAuthn Credential ID</dt>
+      <dd><%= @signing_key.credential_id %></dd>
+    <% end %>
+    <% if @signing_key.replaced_by_key.present? %>
+      <dt>Replaced By</dt>
+      <dd><%= link_to @signing_key.replaced_by_key.label, signing_key_path(@signing_key.replaced_by_key) %></dd>
+    <% end %>
+    <% if @signing_key.revoked? %>
+      <dt>Revocation Reason</dt>
+      <dd><%= @signing_key.revocation_reason.to_s.titleize %></dd>
+      <dt>Effective Revocation (UTC)</dt>
+      <dd class="dl-tabular"><%= dotted_line_format_utc(@signing_key.revoked_at) %></dd>
+      <dt>Revocation Recorded (UTC)</dt>
+      <dd class="dl-tabular"><%= dotted_line_format_utc(@signing_key.revocation_recorded_at) %></dd>
+      <% if @signing_key.revocation_notes.present? %>
+        <dt>Revocation Notes</dt>
+        <dd><%= @signing_key.revocation_notes %></dd>
+      <% end %>
+    <% end %>
+    <dt>Key Audit Chain Integrity</dt>
+    <dd>
+      <% if @signing_key.verify_audit_chain %>
+        <span class="dl-badge dl-badge-success">Verified</span>
+      <% else %>
+        <span class="dl-badge dl-badge-danger">Failed</span>
+      <% end %>
+    </dd>
+  </dl>
+</div>
+
+<% if @signing_key.active? %>
+  <div class="dl-card">
+    <h2 class="dl-card-title">Rotate Key</h2>
+    <p class="dl-help" style="margin-bottom: 14px;">Register a replacement public key and retire this key from creating new signatures while preserving historical verification.</p>
+    <%= form_with scope: :signing_key, url: rotate_signing_key_path(@signing_key), method: :post, class: "dl-form-grid" do |form| %>
+      <div class="dl-form-row">
+        <div class="dl-field-group">
+          <%= form.label :label, "Replacement Key Label", class: "dl-label" %>
+          <%= form.text_field :label, value: "#{@signing_key.label} (Rotated)", required: true, class: "dl-input" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :key_type, "Replacement Key Type", class: "dl-label" %>
+          <%= form.select :key_type,
+            dotted_line_key_type_options,
+            { selected: @signing_key.key_type },
+            class: "dl-select" %>
+        </div>
+      </div>
+      <div class="dl-field-group">
+        <%= form.label :public_key_pem, "Replacement Public Key PEM", class: "dl-label" %>
+        <%= form.text_area :public_key_pem, rows: 4, required: true, class: "dl-textarea", placeholder: "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----" %>
+      </div>
+      <div class="dl-actions">
+        <%= form.submit "Rotate Key", class: "dl-btn dl-btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+
+<%= render "dotted_line/shared/key_signatures_table", key_signatures: @key_signatures, link_to_request: true %>
+
+<div class="dl-card">
+  <h2 class="dl-card-title">Key Audit Trail</h2>
+  <div class="dl-table-wrap">
+    <table class="dl-table">
+      <thead>
+        <tr>
+          <th class="dl-num">#</th>
+          <th>Timestamp (UTC)</th>
+          <th>Event</th>
+          <th>Actor</th>
+          <th>IP Address</th>
+          <th>Event Hash</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @audit_events.each do |event| %>
+          <tr>
+            <td class="dl-num"><%= event.sequence_number %></td>
+            <td class="dl-tabular"><%= event.occurred_at.utc.strftime("%Y-%m-%d %H:%M:%S UTC") %></td>
+            <td><%= event.event_type.titleize %></td>
+            <td><%= event.actor_email.presence || "System" %></td>
+            <td class="dl-tabular"><%= event.ip_address.presence || "-" %></td>
+            <td><%= event.event_hash[0, 20] %>&hellip;</td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

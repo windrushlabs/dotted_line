@@ -1,0 +1,20 @@
+<% content_for :title, "New Signature Request — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <h1 class="dl-page-title">New Signature Request</h1>
+</div>
+
+<div class="dl-card">
+  <%= render "form", signature_request: @signature_request %>
+</div>
+
+<% if @templates.any? %>
+  <div class="dl-card">
+    <h2 class="dl-card-title">Or Start From a Template</h2>
+    <div class="dl-actions">
+      <% @templates.each do |template| %>
+        <%= link_to template.title, template_path(template), class: "dl-btn" %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

@@ -1,0 +1,17 @@
+Hello <%= @signer.name %>,
+
+You have been asked to review and sign "<%= @signature_request.title %>" as <%= @signer.role %>.
+<% if @signature_request.message.present? %>
+
+Message:
+<%= @signature_request.message %>
+<% end %>
+
+Review and sign your document here:
+<%= @signing_url %>
+<% if @signer.email_otp? %>
+
+For security, you will be asked to enter a one-time verification code sent to this email address before signing.
+<% end %>
+
+This signing link is unique to you. Please do not forward it to anyone else.

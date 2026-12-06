@@ -1,0 +1,50 @@
+<% content_for :title, "Templates — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <div>
+    <h1 class="dl-page-title">Templates</h1>
+    <p class="dl-subtitle">Reusable PDF documents with pre-placed signature and form fields.</p>
+  </div>
+  <div class="dl-actions">
+    <%= link_to "New Template", new_template_path, class: "dl-btn dl-btn-primary" %>
+  </div>
+</div>
+
+<div class="dl-card">
+  <% if @templates.any? %>
+    <div class="dl-table-wrap">
+      <table class="dl-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Roles</th>
+            <th class="dl-num">Fields</th>
+            <th>Updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @templates.each do |template| %>
+            <tr>
+              <td><%= link_to template.title, template_path(template) %></td>
+              <td><%= template.roles.join(", ") %></td>
+              <td class="dl-num"><%= template.fields.size %></td>
+              <td class="dl-tabular"><%= dotted_line_format_utc(template.updated_at) %></td>
+              <td>
+                <div class="dl-actions">
+                  <%= link_to "Builder", template_path(template), class: "dl-btn dl-btn-sm" %>
+                  <%= link_to "Edit", edit_template_path(template), class: "dl-btn dl-btn-sm" %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="dl-empty">
+      <p>No templates yet. Upload a PDF to create a reusable template.</p>
+      <%= link_to "Create First Template", new_template_path, class: "dl-btn dl-btn-primary" %>
+    </div>
+  <% end %>
+</div>

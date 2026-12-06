@@ -1,0 +1,9 @@
+<% content_for :title, "Edit Template — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <h1 class="dl-page-title">Edit Template</h1>
+</div>
+
+<div class="dl-card">
+  <%= render "form", template: @template %>
+</div>

@@ -1,0 +1,82 @@
+<div class="dl-card">
+  <div class="dl-page-head" style="margin-bottom: 14px;">
+    <div>
+      <h1 class="dl-page-title"><%= @signature_request.title %></h1>
+      <p class="dl-subtitle">
+        <span class="<%= dotted_line_status_badge_class(@signature_request.status) %>"><%= @signature_request.status.titleize %></span>
+      </p>
+    </div>
+  </div>
+
+  <% if @signature_request.completed? %>
+    <p>All parties have signed this document. A copy of the final sealed PDF and verification details has been emailed to every party.</p>
+
+    <div class="dl-actions" style="margin: 16px 0 20px;">
+      <% if @signature_request.signed_pdf.attached? %>
+        <%= link_to "Download Signed PDF", signing_signed_pdf_path(@raw_token), class: "dl-btn dl-btn-primary" %>
+        <%= link_to "Verification Bundle (.tar.gz)", signing_verification_bundle_path(@raw_token), class: "dl-btn" %>
+        <%= link_to "Checksums (.sha256)", signing_checksums_path(@raw_token), class: "dl-btn" %>
+      <% end %>
+      <% if @signature_request.tsa_token.present? %>
+        <%= link_to "Download Timestamp (.tsr)", signing_tsa_token_path(@raw_token), class: "dl-btn" %>
+      <% end %>
+      <% if @signature_request.package_manifest_json.present? %>
+        <%= link_to "Download Manifest (.json)", signing_manifest_path(@raw_token), class: "dl-btn" %>
+      <% end %>
+    </div>
+
+    <dl class="dl-kv-list">
+      <dt>Completed At (UTC)</dt>
+      <dd class="dl-tabular"><%= dotted_line_format_utc(@signature_request.completed_at) %></dd>
+      <dt>Original PDF SHA-256</dt>
+      <dd><%= @signature_request.original_sha256 %></dd>
+      <dt>Signed PDF SHA-256</dt>
+      <dd><%= @signature_request.signed_sha256 %></dd>
+      <% if @signature_request.package_merkle_root.present? %>
+        <dt>Package Merkle Root</dt>
+        <dd><%= @signature_request.package_merkle_root %></dd>
+      <% end %>
+      <dt>Audit Chain Head SHA-256</dt>
+      <dd><%= @signature_request.audit_chain_head_sha256 %></dd>
+    </dl>
+  <% elsif @signature_request.declined? %>
+    <p>This document was declined on <span class="dl-tabular"><%= dotted_line_format_utc(@signature_request.declined_at) %></span> and is no longer available for signing.</p>
+    <% declining_signer = @all_signers.find(&:declined?) %>
+    <% if declining_signer&.decline_reason.present? %>
+      <p class="dl-help">Reason: <%= declining_signer.decline_reason %></p>
+    <% end %>
+  <% elsif @signer.signed? %>
+    <p>Thank you, <strong><%= @signer.name %></strong>. Your signature was recorded on <span class="dl-tabular"><%= dotted_line_format_utc(@signer.signed_at) %></span>.</p>
+    <p class="dl-help">Once all remaining signers complete their signatures, you will receive the final sealed PDF by email.</p>
+  <% else %>
+    <p>This signing request is currently waiting for earlier signers to complete their turn.</p>
+  <% end %>
+</div>
+
+<div class="dl-card">
+  <h2 class="dl-card-title">Parties</h2>
+  <div class="dl-table-wrap">
+    <table class="dl-table">
+      <thead>
+        <tr>
+          <th class="dl-num">Order</th>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Signed (UTC)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @all_signers.each do |signer| %>
+          <tr>
+            <td class="dl-num"><%= signer.signing_order %></td>
+            <td><%= signer.name %></td>
+            <td><%= signer.role %></td>
+            <td><span class="<%= dotted_line_status_badge_class(signer.status) %>"><%= signer.status.titleize %></span></td>
+            <td class="dl-tabular"><%= dotted_line_format_utc(signer.signed_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

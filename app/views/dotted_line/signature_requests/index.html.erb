@@ -1,0 +1,54 @@
+<% content_for :title, "Signature Requests — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <div>
+    <h1 class="dl-page-title">Signature Requests</h1>
+    <p class="dl-subtitle">Prepare, send, and verify signed PDF documents.</p>
+  </div>
+  <div class="dl-actions">
+    <%= link_to "New Request", new_signature_request_path, class: "dl-btn dl-btn-primary" %>
+  </div>
+</div>
+
+<div class="dl-card">
+  <% if @signature_requests.any? %>
+    <div class="dl-table-wrap">
+      <table class="dl-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Status</th>
+            <th class="dl-num">Signers</th>
+            <th>Updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @signature_requests.each do |signature_request| %>
+            <% signed_count = signature_request.signers.count(&:signed?) %>
+            <% total_count = signature_request.signers.size %>
+            <tr>
+              <td><%= link_to signature_request.title, signature_request_path(signature_request) %></td>
+              <td><span class="<%= dotted_line_status_badge_class(signature_request.status) %>"><%= signature_request.status.titleize %></span></td>
+              <td class="dl-num"><%= signed_count %> / <%= total_count %></td>
+              <td class="dl-tabular"><%= dotted_line_format_utc(signature_request.updated_at) %></td>
+              <td>
+                <div class="dl-actions">
+                  <%= link_to signature_request.draft? ? "Prepare" : "Inspect", signature_request_path(signature_request), class: "dl-btn dl-btn-sm" %>
+                  <% if signature_request.completed? && signature_request.signed_pdf.attached? %>
+                    <%= link_to "Signed PDF", signed_pdf_signature_request_path(signature_request), class: "dl-btn dl-btn-sm" %>
+                  <% end %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="dl-empty">
+      <p>No signature requests yet. Create one from a PDF or start from a template.</p>
+      <%= link_to "Create First Request", new_signature_request_path, class: "dl-btn dl-btn-primary" %>
+    </div>
+  <% end %>
+</div>

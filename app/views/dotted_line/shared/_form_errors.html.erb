@@ -1,0 +1,10 @@
+<% if record.errors.any? %>
+  <div class="dl-errors" role="alert">
+    <strong>Please fix the following issues:</strong>
+    <ul>
+      <% record.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

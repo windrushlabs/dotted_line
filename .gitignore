@@ -1,0 +1,12 @@
+/.bundle/
+/pkg/
+/tmp/
+/test/dummy/log/*.log
+/test/dummy/storage/*
+!/test/dummy/storage/.keep
+/test/dummy/tmp/
+/test/dummy/db/*.sqlite3
+/test/dummy/db/*.sqlite3-*
+*.gem
+.DS_Store
+/.claude/worktrees/

@@ -1,0 +1,72 @@
+<% content_for :title, "Register My Signing Key — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <div>
+    <h1 class="dl-page-title">Register Signing Key</h1>
+    <p class="dl-subtitle">Enroll a browser passkey or paste a public key for <strong><%= current_user_email_address %></strong>.</p>
+  </div>
+  <div class="dl-actions">
+    <%= link_to "Back to My Keys", user_signing_keys_path, class: "dl-btn" %>
+  </div>
+</div>
+
+<div
+  class="dl-card"
+  data-controller="dl-passkey"
+  data-dl-passkey-rp-id-value="<%= DottedLine.configuration.resolved_webauthn_rp_id %>"
+  data-dl-passkey-rp-name-value="<%= DottedLine.configuration.app_name %>"
+  data-dl-passkey-owner-email-value="<%= current_user_email_address %>"
+  data-dl-passkey-owner-name-value="<%= current_user_display_name %>"
+>
+  <%= render "dotted_line/shared/form_errors", record: @signing_key %>
+
+  <%= form_with model: @signing_key, url: user_signing_keys_path, class: "dl-form-grid" do |form| %>
+    <div class="dl-form-row">
+      <div class="dl-field-group">
+        <%= form.label :label, "Key Label", class: "dl-label" %>
+        <%= form.text_field :label, required: true, class: "dl-input", placeholder: "Work Laptop Passkey", data: { dl_passkey_target: "label" } %>
+      </div>
+
+      <div class="dl-field-group">
+        <%= form.label :key_type, "Key Type", class: "dl-label" %>
+        <%= form.select :key_type,
+          dotted_line_key_type_options(include_passkey: true, passkey_first: true),
+          {},
+          class: "dl-select",
+          data: { dl_passkey_target: "keyType" } %>
+        <% unless DottedLine::SigningKey.post_quantum_supported? %>
+          <p class="dl-help">ML-DSA and SLH-DSA post-quantum keys require OpenSSL 3.5+.</p>
+        <% end %>
+      </div>
+
+      <div class="dl-field-group">
+        <%= form.label :credential_id, "WebAuthn Credential ID (Optional)", class: "dl-label" %>
+        <%= form.text_field :credential_id, class: "dl-input", placeholder: "Populated automatically by passkey enrollment", data: { dl_passkey_target: "credentialId" } %>
+      </div>
+    </div>
+
+    <div class="dl-actions">
+      <% if DottedLine.configuration.webauthn_origin.present? %>
+        <button type="button" class="dl-btn" data-action="dl-passkey#enroll">Enroll Browser Passkey</button>
+      <% else %>
+        <p class="dl-help" style="margin: 0;">Configure <code>webauthn_origin</code> in DottedLine to enable browser passkey enrollment and signing.</p>
+      <% end %>
+    </div>
+    <p class="dl-help dl-hidden" data-dl-passkey-target="status" role="status"></p>
+
+    <div class="dl-field-group">
+      <%= form.label :public_key_pem, "Public Key PEM", class: "dl-label" %>
+      <%= form.text_area :public_key_pem, rows: 5, class: "dl-textarea", placeholder: "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----", data: { dl_passkey_target: "publicKeyPem" } %>
+    </div>
+
+    <div class="dl-field-group">
+      <%= form.label :certificate_pem, "X.509 Certificate PEM (Optional)", class: "dl-label" %>
+      <%= form.text_area :certificate_pem, rows: 4, class: "dl-textarea", placeholder: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----" %>
+    </div>
+
+    <div class="dl-actions">
+      <%= form.submit "Register Key", class: "dl-btn dl-btn-primary" %>
+      <%= link_to "Cancel", user_signing_keys_path, class: "dl-btn" %>
+    </div>
+  <% end %>
+</div>

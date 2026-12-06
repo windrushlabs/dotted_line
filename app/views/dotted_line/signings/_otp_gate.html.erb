@@ -1,0 +1,28 @@
+<% is_sms = @signer.sms_otp? %>
+<% destination = is_sms ? "phone ending in #{@signer.phone_number.to_s.last(4)}" : @signer.email %>
+
+<div class="dl-card">
+  <h1 class="dl-page-title" style="margin-bottom: 8px;"><%= is_sms ? "Verify Your Phone Number" : "Verify Your Email" %></h1>
+  <p class="dl-subtitle" style="margin-bottom: 18px;">
+    To open <strong><%= @signature_request.title %></strong>, confirm that you control <strong><%= destination %></strong>.
+  </p>
+
+  <% if @signer.otp_code_digest.present? && !@signer.otp_expired? && !@signer.otp_locked? %>
+    <%= form_with url: signing_verify_otp_path(@raw_token), method: :post, class: "dl-form-grid" do |form| %>
+      <div class="dl-field-group">
+        <%= form.label :otp_code, "6-Digit Verification Code", class: "dl-label" %>
+        <%= form.text_field :otp_code, required: true, inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6, class: "dl-input dl-tabular", placeholder: "123456" %>
+      </div>
+      <div class="dl-actions">
+        <%= form.submit "Verify Code", class: "dl-btn dl-btn-primary" %>
+      </div>
+    <% end %>
+
+    <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--dl-border-subtle);">
+      <%= button_to "Resend Verification Code", signing_otp_path(@raw_token), method: :post, class: "dl-btn dl-btn-sm" %>
+    </div>
+  <% else %>
+    <p class="dl-help" style="margin-bottom: 16px;">Click below to send a one-time 6-digit verification code to <%= destination %>.</p>
+    <%= button_to "Send Verification Code", signing_otp_path(@raw_token), method: :post, class: "dl-btn dl-btn-primary" %>
+  <% end %>
+</div>

@@ -1,0 +1,65 @@
+<% webauthn_enabled = DottedLine.configuration.webauthn_origin.present? %>
+<div
+  class="dl-card"
+  data-controller="dl-key-auth"
+  data-dl-key-auth-challenge-url-value="<%= signing_key_challenge_path(@raw_token) %>"
+  data-dl-key-auth-rp-id-value="<%= DottedLine.configuration.resolved_webauthn_rp_id %>"
+  data-dl-key-auth-keys-value="<%= @signing_keys.map { |k| { id: k.id, label: k.label, key_type: k.key_type, credential_id: k.credential_id } }.to_json %>"
+>
+  <h1 class="dl-page-title" style="margin-bottom: 8px;">Verify With Your Signing Key</h1>
+  <p class="dl-subtitle" style="margin-bottom: 18px;">
+    To open <strong><%= @signature_request.title %></strong>, authenticate using an active cryptographic key registered to <strong><%= @signer.email %></strong>.
+  </p>
+
+  <% if @signing_keys.empty? %>
+    <p class="dl-errors">No active signing keys are registered for <%= @signer.email %>. Register a passkey or public key before opening this document.</p>
+  <% else %>
+    <%= form_with url: signing_verify_key_auth_path(@raw_token), method: :post, class: "dl-form-grid", data: { dl_key_auth_target: "form", turbo: false } do |form| %>
+      <div class="dl-field-group">
+        <%= form.label :signing_key_id, "Signing Key", class: "dl-label" %>
+        <%= form.select :signing_key_id,
+          @signing_keys.map { |k| [ "#{k.label} (#{dotted_line_key_type_label(k.key_type)})", k.id ] },
+          {},
+          class: "dl-select",
+          data: { dl_key_auth_target: "keySelect", action: "change->dl-key-auth#onKeyChange" } %>
+      </div>
+
+      <% first_is_webauthn = @signing_keys.first&.webauthn_es256? %>
+
+      <div class="<%= first_is_webauthn ? "" : "dl-hidden" %>" data-dl-key-auth-target="passkeyWrap">
+        <input type="hidden" name="signature_base64" <%= first_is_webauthn ? "" : "disabled" %> data-dl-key-auth-target="passkeySignatureInput">
+        <% if webauthn_enabled %>
+          <button type="button" class="dl-btn dl-btn-primary" data-action="dl-key-auth#authenticateWithPasskey">Authenticate With Passkey</button>
+        <% else %>
+          <p class="dl-help">Passkey authentication is not enabled on this server. Choose a detached signing key or contact the sender.</p>
+        <% end %>
+      </div>
+
+      <div class="<%= first_is_webauthn ? "dl-hidden" : "" %> dl-form-grid" data-dl-key-auth-target="detachedWrap">
+        <% if @signer.auth_challenge_nonce.present? && !@signer.key_auth_challenge_expired? %>
+          <div class="dl-field-group">
+            <label class="dl-label" for="dl_key_auth_challenge">Challenge Payload JSON</label>
+            <textarea id="dl_key_auth_challenge" rows="3" readonly class="dl-textarea"><%= @signer.key_auth_payload %></textarea>
+          </div>
+          <div class="dl-field-group">
+            <%= form.label :signature_base64, "Signature (Base64)", class: "dl-label" %>
+            <%= form.text_area :signature_base64, rows: 2, class: "dl-textarea", disabled: first_is_webauthn, data: { dl_key_auth_target: "detachedSignatureInput" } %>
+          </div>
+          <div class="dl-actions">
+            <%= form.submit "Verify Key Signature", class: "dl-btn dl-btn-primary" %>
+          </div>
+        <% else %>
+          <p class="dl-help">Request a single-use authentication challenge below, then sign it with your private key.</p>
+        <% end %>
+      </div>
+
+      <input type="hidden" name="authenticator_data_base64" data-dl-key-auth-target="authenticatorDataInput">
+      <input type="hidden" name="client_data_json" data-dl-key-auth-target="clientDataInput">
+      <p class="dl-help dl-hidden" data-dl-key-auth-target="status" role="status"></p>
+    <% end %>
+
+    <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--dl-border-subtle);">
+      <%= button_to "Issue New Challenge", signing_key_challenge_path(@raw_token), method: :post, class: "dl-btn dl-btn-sm" %>
+    </div>
+  <% end %>
+</div>

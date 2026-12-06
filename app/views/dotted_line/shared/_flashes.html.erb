@@ -1,0 +1,11 @@
+<% if flash.any? %>
+  <div class="dl-flash-stack" role="status" aria-live="polite">
+    <% flash.each do |type, message| %>
+      <% next if message.blank? %>
+      <div class="dl-flash <%= type.to_s == "alert" ? "dl-flash-alert" : "dl-flash-notice" %>" data-controller="dl-flash">
+        <span><%= message %></span>
+        <button type="button" class="dl-flash-close" aria-label="Dismiss notice" data-action="dl-flash#dismiss">&times;</button>
+      </div>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,44 @@
+<% if key_signatures.any? %>
+  <div class="dl-card">
+    <h2 class="dl-card-title">Signatures Created With This Key</h2>
+    <div class="dl-table-wrap">
+      <table class="dl-table">
+        <thead>
+          <tr>
+            <th>Signature Request</th>
+            <th>Role</th>
+            <th>Algorithm</th>
+            <th>Signed (UTC)</th>
+            <th>Verification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% key_signatures.each do |ks| %>
+            <% verdict = ks.verification_result %>
+            <tr>
+              <td>
+                <% if local_assigns[:link_to_request] %>
+                  <%= link_to ks.signature_request.title, signature_request_path(ks.signature_request) %>
+                <% else %>
+                  <%= ks.signature_request.title %>
+                <% end %>
+              </td>
+              <td><%= ks.role.titleize %></td>
+              <td>
+                <%= ks.algorithm %>
+                <% if ks.hybrid_group.present? %>
+                  <div class="dl-help"><span class="dl-badge dl-badge-info">Hybrid <%= ks.hybrid_group[0, 8] %></span></div>
+                <% end %>
+              </td>
+              <td class="dl-tabular"><%= dotted_line_format_utc(ks.signed_at) %></td>
+              <td>
+                <span class="<%= dotted_line_status_badge_class(verdict.status) %>"><%= verdict.status.to_s.titleize %></span>
+                <div class="dl-help"><%= verdict.message %></div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% end %>

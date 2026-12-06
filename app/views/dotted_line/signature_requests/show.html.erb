@@ -1,0 +1,530 @@
+<% content_for :title, "#{@signature_request.title} — #{DottedLine.configuration.app_name}" %>
+
+<div class="dl-page-head">
+  <div>
+    <h1 class="dl-page-title"><%= @signature_request.title %></h1>
+    <p class="dl-subtitle">
+      <span class="<%= dotted_line_status_badge_class(@signature_request.status) %>"><%= @signature_request.status.titleize %></span>
+      <% if @signature_request.original_sha256.present? %>
+        <span>&middot; Original SHA-256: <%= @signature_request.original_sha256[0, 16] %>&hellip;</span>
+      <% end %>
+    </p>
+  </div>
+
+  <div class="dl-actions">
+    <% if @signature_request.draft? %>
+      <%= link_to "Edit Details", edit_signature_request_path(@signature_request), class: "dl-btn" %>
+
+      <% if @signature_request.original_pdf.attached? && @signers.any? %>
+        <div data-controller="dl-dialog">
+          <button type="button" class="dl-btn dl-btn-primary" data-action="dl-dialog#open">Send Request</button>
+          <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+            <div class="dl-dialog-head">
+              <h2 class="dl-dialog-title">Send Signature Request</h2>
+              <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+            </div>
+            <div class="dl-dialog-body">
+              <p>Send <strong><%= @signature_request.title %></strong> to the signers below? Signers in order 1 receive their private signing link by email immediately.</p>
+              <ul>
+                <% @signers.each do |signer| %>
+                  <li>Order <%= signer.signing_order %>: <strong><%= signer.name %></strong> (<%= signer.email %>) &mdash; <%= signer.role %>, <%= signer.auth_mode.titleize %></li>
+                <% end %>
+              </ul>
+            </div>
+            <div class="dl-dialog-foot">
+              <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+              <%= button_to "Confirm and Send", send_out_signature_request_path(@signature_request), method: :post, class: "dl-btn dl-btn-primary" %>
+            </div>
+          </dialog>
+        </div>
+      <% end %>
+
+      <div data-controller="dl-dialog">
+        <button type="button" class="dl-btn dl-btn-danger" data-action="dl-dialog#open">Delete Draft</button>
+        <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+          <div class="dl-dialog-head">
+            <h2 class="dl-dialog-title">Delete Draft Request</h2>
+            <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+          </div>
+          <div class="dl-dialog-body">
+            <p>Delete draft "<%= @signature_request.title %>"? This action cannot be undone.</p>
+          </div>
+          <div class="dl-dialog-foot">
+            <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+            <%= button_to "Delete Draft", signature_request_path(@signature_request), method: :delete, class: "dl-btn dl-btn-danger" %>
+          </div>
+        </dialog>
+      </div>
+    <% else %>
+      <% if @signature_request.original_pdf.attached? %>
+        <%= link_to "Original PDF", pdf_signature_request_path(@signature_request), class: "dl-btn" %>
+      <% end %>
+      <% if @signature_request.completed? && @signature_request.signed_pdf.attached? %>
+        <%= link_to "Download Signed PDF", signed_pdf_signature_request_path(@signature_request), class: "dl-btn dl-btn-primary" %>
+        <%= link_to "Verification Bundle (.tar.gz)", verification_bundle_signature_request_path(@signature_request), class: "dl-btn" %>
+        <%= link_to "Checksums (.sha256)", checksums_signature_request_path(@signature_request), class: "dl-btn" %>
+      <% end %>
+      <% if @signature_request.tsa_token.present? %>
+        <%= link_to "Download Timestamp (.tsr)", tsa_token_signature_request_path(@signature_request), class: "dl-btn" %>
+      <% end %>
+      <% if @signature_request.package_manifest_json.present? %>
+        <%= link_to "Download Manifest (.json)", manifest_signature_request_path(@signature_request), class: "dl-btn" %>
+      <% end %>
+      <% if @signature_request.sent? && @signature_request.ready_to_finalize? %>
+        <%= button_to "Retry Sealing", seal_signature_request_path(@signature_request), method: :post, class: "dl-btn dl-btn-primary" %>
+      <% end %>
+    <% end %>
+  </div>
+</div>
+
+<% if @signature_request.draft? %>
+  <div class="dl-card">
+    <h2 class="dl-card-title">Signers</h2>
+    <% if @signers.any? %>
+      <div class="dl-table-wrap" style="margin-bottom: 16px;">
+        <table class="dl-table">
+          <thead>
+            <tr>
+              <th class="dl-num">Order</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Verification</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @signers.each do |signer| %>
+              <tr>
+                <td class="dl-num"><%= signer.signing_order %></td>
+                <td><%= signer.name %></td>
+                <td><%= signer.email %></td>
+                <td><%= signer.role %></td>
+                <td><%= signer.auth_mode.titleize %></td>
+                <td>
+                  <%= button_to "Remove", signature_request_signer_path(@signature_request, signer), method: :delete, class: "dl-btn dl-btn-sm" %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="dl-help" style="margin-bottom: 14px;">Add one or more signers. Use the same signing order number for parallel signing or increasing numbers (1, 2, 3) for sequential signing.</p>
+    <% end %>
+
+    <%= form_with model: [ @signature_request, @new_signer ], class: "dl-form-grid" do |form| %>
+      <div class="dl-form-row">
+        <div class="dl-field-group">
+          <%= form.label :name, "Full Name", class: "dl-label" %>
+          <%= form.text_field :name, required: true, autocomplete: "name", class: "dl-input", placeholder: "Jordan Castellano" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :email, "Email Address", class: "dl-label" %>
+          <%= form.email_field :email, required: true, autocomplete: "email", class: "dl-input", placeholder: "jordan@example.com" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :role, "Role", class: "dl-label" %>
+          <%= form.text_field :role, required: true, class: "dl-input", placeholder: "Signer" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :signing_order, "Order", class: "dl-label" %>
+          <%= form.number_field :signing_order, min: 1, required: true, class: "dl-input" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :auth_mode, "Verification", class: "dl-label" %>
+          <%= form.select :auth_mode, dotted_line_auth_mode_options, {}, class: "dl-select" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :phone_number, "Phone (E.164, for SMS OTP)", class: "dl-label" %>
+          <%= form.telephone_field :phone_number, autocomplete: "tel", class: "dl-input", placeholder: "+15551234567" %>
+        </div>
+      </div>
+      <div class="dl-actions">
+        <%= form.submit "Add Signer", class: "dl-btn" %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="dl-card">
+    <h2 class="dl-card-title">Evidence and Photos</h2>
+    <% if @evidence_artifacts.any? %>
+      <div style="margin-bottom: 16px;">
+        <%= render "dotted_line/shared/evidence_artifacts_table",
+          evidence_artifacts: @evidence_artifacts,
+          signature_request: @signature_request,
+          allow_download: true,
+          allow_remove: true %>
+      </div>
+    <% else %>
+      <p class="dl-help" style="margin-bottom: 14px;">Attach delivery photos, inspection reports, or supporting PDFs. Every artifact SHA-256 hash is bound into the package manifest and Audit Certificate.</p>
+    <% end %>
+
+    <%= render "dotted_line/shared/evidence_artifact_form", signature_request: @signature_request, new_artifact: @new_artifact %>
+  </div>
+
+  <% if @signers.empty? && (@signature_request.original_pdf.attached? || @evidence_artifacts.any?) && (@collector_keys.any? || @has_passkey_only_collector_keys) %>
+    <div class="dl-card">
+      <h2 class="dl-card-title">Seal Collector-Key-Only Package</h2>
+      <% if @collector_keys.any? %>
+        <p class="dl-help" style="margin-bottom: 12px;">Seal this package directly with a collector signing key (no external recipient required). Sign the canonical payload below with your detached collector key.</p>
+        <%= form_with url: seal_with_collector_key_signature_request_path(@signature_request), method: :post, class: "dl-form-grid" do |form| %>
+          <div class="dl-field-group">
+            <%= form.label :collector_key_id, "Collector Signing Key", class: "dl-label" %>
+            <%= form.select :collector_key_id,
+              @collector_keys.map { |k| [ "#{k.label} — #{k.owner_name} (#{dotted_line_key_type_label(k.key_type)})", k.id ] },
+              {},
+              class: "dl-select" %>
+          </div>
+          <div class="dl-field-group">
+            <%= form.label :collector_payload_json, "Canonical Package Payload JSON", class: "dl-label" %>
+            <%= form.text_area :collector_payload_json, rows: 3, required: true, readonly: true, value: @signature_request.collector_package_payload(collector_email: @collector_keys.first.owner_email), class: "dl-textarea" %>
+          </div>
+          <div class="dl-field-group">
+            <%= form.label :collector_signature_base64, "Collector Signature (Base64)", class: "dl-label" %>
+            <%= form.text_area :collector_signature_base64, rows: 2, required: true, class: "dl-textarea" %>
+          </div>
+          <% if @collector_keys.any?(&:classical?) && @collector_keys.any?(&:post_quantum?) %>
+            <div class="dl-field-group">
+              <%= form.label :secondary_collector_key_id, "Secondary Hybrid Co-Signing Key (Optional)", class: "dl-label" %>
+              <%= form.select :secondary_collector_key_id,
+                [ [ "None (single key)", "" ] ] + @collector_keys.map { |k| [ "#{k.label} — #{k.owner_name} (#{dotted_line_key_type_label(k.key_type)})", k.id ] },
+                {},
+                class: "dl-select" %>
+              <p class="dl-help">Pair one classical key and one post-quantum key over the exact same payload above.</p>
+            </div>
+            <div class="dl-field-group">
+              <%= form.label :secondary_collector_signature_base64, "Secondary Hybrid Signature (Base64, Optional)", class: "dl-label" %>
+              <%= form.text_area :secondary_collector_signature_base64, rows: 2, class: "dl-textarea" %>
+            </div>
+          <% end %>
+          <div class="dl-actions">
+            <%= form.submit "Seal Package With Collector Key", class: "dl-btn dl-btn-primary" %>
+          </div>
+        <% end %>
+      <% else %>
+        <p class="dl-help">Collector-key-only sealing on this page requires a detached Ed25519, X.509, ML-DSA, or SLH-DSA signing key. Your active keys are passkeys only.</p>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if @signature_request.original_pdf.attached? %>
+    <div
+      class="dl-builder-layout"
+      data-controller="dl-builder"
+      data-dl-builder-mode-value="signature_request"
+      data-dl-builder-pdf-url-value="<%= pdf_signature_request_path(@signature_request) %>"
+      data-dl-builder-worker-url-value="<%= asset_path("dotted_line/vendor/pdf.worker.min.js") %>"
+      data-dl-builder-wasm-assets-value="<%= dotted_line_pdfjs_wasm_assets.to_json %>"
+      data-dl-builder-fields-url-value="<%= signature_request_fields_path(@signature_request) %>"
+      data-dl-builder-fields-value="<%= dotted_line_serialize_fields(@fields).to_json %>"
+      data-dl-builder-signers-value="<%= @signers.map { |s| { id: s.id, name: s.name, role: s.role } }.to_json %>"
+    >
+      <aside class="dl-sidebar">
+        <div class="dl-card">
+          <h2 class="dl-card-title">Place Fields</h2>
+          <div class="dl-form-grid">
+            <div class="dl-field-group">
+              <label class="dl-label" for="dl_active_signer">Assign New Fields To</label>
+              <select id="dl_active_signer" class="dl-select" data-dl-builder-target="signerSelect">
+                <% if @signers.any? %>
+                  <% @signers.each do |signer| %>
+                    <option value="<%= signer.id %>"><%= signer.name %> (<%= signer.role %>)</option>
+                  <% end %>
+                <% else %>
+                  <option value="">Unassigned (add a signer above)</option>
+                <% end %>
+              </select>
+            </div>
+
+            <div class="dl-tool-grid">
+              <% DottedLine::Field.field_types.each_key do |field_type| %>
+                <button
+                  type="button"
+                  class="dl-tool-btn"
+                  draggable="true"
+                  aria-pressed="false"
+                  data-field-type="<%= field_type %>"
+                  data-dl-builder-target="toolBtn"
+                  data-action="click->dl-builder#selectTool dragstart->dl-builder#dragToolStart"
+                >
+                  <%= field_type.titleize %>
+                </button>
+              <% end %>
+            </div>
+
+            <p class="dl-help" data-dl-builder-target="statusText">Loading PDF...</p>
+            <p class="dl-help">Shortcuts: <strong>S</strong> signature, <strong>T</strong> text, <strong>D</strong> date, <strong>Esc</strong> clear.</p>
+          </div>
+        </div>
+
+        <div class="dl-card dl-hidden" data-dl-builder-target="inspector">
+          <h2 class="dl-card-title">Selected Field</h2>
+          <div class="dl-form-grid">
+            <div class="dl-field-group">
+              <label class="dl-label" for="dl_req_inspector_label">Label</label>
+              <input id="dl_req_inspector_label" type="text" class="dl-input" data-dl-builder-target="inspectorLabel" data-action="change->dl-builder#saveSelectedField">
+            </div>
+            <div class="dl-field-group">
+              <label class="dl-label" for="dl_req_inspector_signer">Assigned Signer</label>
+              <select id="dl_req_inspector_signer" class="dl-select" data-dl-builder-target="inspectorSigner" data-action="change->dl-builder#saveSelectedField">
+                <option value="">Unassigned</option>
+                <% @signers.each do |signer| %>
+                  <option value="<%= signer.id %>"><%= signer.name %> (<%= signer.role %>)</option>
+                <% end %>
+              </select>
+            </div>
+            <label class="dl-signer-pill">
+              <input type="checkbox" data-dl-builder-target="inspectorRequired" data-action="change->dl-builder#saveSelectedField">
+              <span>Required Field</span>
+            </label>
+            <button type="button" class="dl-btn dl-btn-danger dl-btn-sm" data-action="dl-builder#deleteSelectedField">Remove Field</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="dl-pdf-viewport" data-dl-builder-target="viewport" aria-label="Signature Request PDF Builder"></section>
+    </div>
+  <% else %>
+    <div class="dl-card dl-empty">
+      <p>Attach a PDF document before placing fields or sending this signature request.</p>
+      <%= link_to "Upload PDF", edit_signature_request_path(@signature_request), class: "dl-btn dl-btn-primary" %>
+    </div>
+  <% end %>
+<% else %>
+  <div class="dl-card">
+    <h2 class="dl-card-title">Signers</h2>
+    <p class="dl-help" style="margin-bottom: 12px;">Signing links are delivered directly by email and are never stored in plaintext or displayed in the admin interface.</p>
+    <div class="dl-table-wrap">
+      <table class="dl-table">
+        <thead>
+          <tr>
+            <th class="dl-num">Order</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Verification</th>
+            <th>Status</th>
+            <th>Consented</th>
+            <th>Completed</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @signers.each do |signer| %>
+            <tr>
+              <td class="dl-num"><%= signer.signing_order %></td>
+              <td><%= signer.name %></td>
+              <td><%= signer.email %></td>
+              <td><%= signer.role %></td>
+              <td>
+                <%= signer.auth_mode.titleize %>
+                <% if signer.auth_verified_at.present? %>
+                  <div class="dl-help dl-tabular">Verified <%= dotted_line_format_utc(signer.auth_verified_at) %></div>
+                <% end %>
+                <% gps = signer.auth_metadata.is_a?(Hash) ? signer.auth_metadata["gps"] : nil %>
+                <% if gps.is_a?(Hash) %>
+                  <div class="dl-help">
+                    <% if gps["status"] == "captured" %>
+                      GPS: <%= gps["latitude"] %>, <%= gps["longitude"] %> (&plusmn;<%= gps["accuracy_meters"] || "?" %>m)
+                    <% else %>
+                      GPS: <%= gps["status"].to_s.titleize %><%= gps["reason"].present? ? " (#{gps['reason']})" : "" %>
+                    <% end %>
+                  </div>
+                <% end %>
+              </td>
+              <td><span class="<%= dotted_line_status_badge_class(signer.status) %>"><%= signer.status.titleize %></span></td>
+              <td class="dl-tabular"><%= dotted_line_format_utc(signer.consented_at) %></td>
+              <td class="dl-tabular">
+                <% if signer.declined? %>
+                  <%= dotted_line_format_utc(signer.declined_at) %>
+                  <% if signer.decline_reason.present? %>
+                    <div class="dl-help">Reason: <%= signer.decline_reason %></div>
+                  <% end %>
+                <% else %>
+                  <%= dotted_line_format_utc(signer.signed_at) %>
+                <% end %>
+              </td>
+              <td>
+                <% if @signature_request.sent? && signer.notified? %>
+                  <% if signer.in_person? %>
+                    <%= link_to "Collect In Person", in_person_signature_request_signer_path(@signature_request, signer), class: "dl-btn dl-btn-primary dl-btn-sm" %>
+                  <% else %>
+                    <%= button_to "Resend Link", resend_invitation_signature_request_signer_path(@signature_request, signer), method: :post, class: "dl-btn dl-btn-sm" %>
+                  <% end %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="dl-card">
+    <h2 class="dl-card-title">Cryptographic Provenance</h2>
+    <dl class="dl-kv-list">
+      <dt>Original PDF SHA-256</dt>
+      <dd><%= @signature_request.original_sha256.presence || "-" %></dd>
+      <dt>Signed PDF SHA-256</dt>
+      <dd><%= @signature_request.signed_sha256.presence || "-" %></dd>
+      <% if @signature_request.package_manifest_sha256.present? %>
+        <dt>Package Manifest SHA-256</dt>
+        <dd><%= @signature_request.package_manifest_sha256 %></dd>
+      <% end %>
+      <% if @signature_request.package_merkle_root.present? %>
+        <dt>Package Merkle Root</dt>
+        <dd><%= @signature_request.package_merkle_root %></dd>
+      <% end %>
+      <dt>Audit Chain Head SHA-256</dt>
+      <dd><%= @signature_request.audit_chain_head_sha256.presence || "-" %></dd>
+      <dt>Audit Chain Integrity</dt>
+      <dd>
+        <% if @signature_request.verify_audit_chain %>
+          <span class="dl-badge dl-badge-success">Verified</span>
+        <% else %>
+          <span class="dl-badge dl-badge-danger">Failed</span>
+        <% end %>
+      </dd>
+      <dt>RFC 3161 Timestamp Token</dt>
+      <dd><%= @signature_request.tsa_token.present? ? "Attached (#{@signature_request.tsa_token.bytesize} bytes)" : "Not configured" %></dd>
+    </dl>
+  </div>
+
+  <% if @evidence_artifacts.any? || @evidence_mutable %>
+    <div class="dl-card">
+      <h2 class="dl-card-title">Package Evidence Artifacts</h2>
+      <% if @evidence_artifacts.any? %>
+        <div style="<%= @evidence_mutable ? 'margin-bottom: 16px;' : '' %>">
+          <%= render "dotted_line/shared/evidence_artifacts_table",
+            evidence_artifacts: @evidence_artifacts,
+            signature_request: @signature_request,
+            allow_download: true,
+            allow_remove: @evidence_mutable,
+            full_hash: true %>
+        </div>
+      <% end %>
+      <% if @evidence_mutable && @new_artifact %>
+        <%= render "dotted_line/shared/evidence_artifact_form", signature_request: @signature_request, new_artifact: @new_artifact %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if @key_signatures.present? %>
+    <div class="dl-card">
+      <h2 class="dl-card-title">Cryptographic Key Signatures</h2>
+      <div class="dl-table-wrap">
+        <table class="dl-table">
+          <thead>
+            <tr>
+              <th>Key Owner</th>
+              <th>Role</th>
+              <th>Key Label</th>
+              <th>Algorithm</th>
+              <th>Signed (UTC)</th>
+              <th>Verification</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @key_signatures.each do |key_signature| %>
+              <% verdict = key_signature.verification_result %>
+              <tr>
+                <td>
+                  <strong><%= key_signature.signing_key.owner_name %></strong>
+                  <div class="dl-help"><%= key_signature.signing_key.owner_email %></div>
+                </td>
+                <td><%= key_signature.role.titleize %></td>
+                <td>
+                  <%= link_to key_signature.signing_key.label, signing_key_path(key_signature.signing_key) %>
+                  <div class="dl-help"><%= key_signature.signing_key.fingerprint_sha256[0, 16] %>&hellip;</div>
+                </td>
+                <td>
+                  <%= key_signature.algorithm %>
+                  <% if key_signature.hybrid_group.present? %>
+                    <div class="dl-help"><span class="dl-badge dl-badge-info">Hybrid <%= key_signature.hybrid_group[0, 8] %></span></div>
+                  <% end %>
+                </td>
+                <td class="dl-tabular"><%= dotted_line_format_utc(key_signature.signed_at) %></td>
+                <td>
+                  <span class="<%= dotted_line_status_badge_class(verdict.status) %>"><%= verdict.status.to_s.titleize %></span>
+                  <div class="dl-help"><%= verdict.message %></div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+
+  <% if @signature_request.completed? && @reseal_keys.present? %>
+    <div class="dl-card">
+      <h2 class="dl-card-title">Archive Re-Seal</h2>
+      <p class="dl-help" style="margin-bottom: 12px;">Re-attest this completed package's manifest and audit chain head with a fresh key (or classical + post-quantum hybrid pair) for long-term archiving<%= ", with a fresh RFC 3161 timestamp" if DottedLine.configuration.resolved_tsa_client %>.</p>
+      <%= form_with url: reseal_archive_signature_request_path(@signature_request), method: :post, class: "dl-form-grid" do |form| %>
+        <div class="dl-field-group">
+          <%= form.label :signing_key_id, "Archive Re-Seal Key", class: "dl-label" %>
+          <%= form.select :signing_key_id,
+            @reseal_keys.map { |k| [ "#{k.label} — #{k.owner_name} (#{dotted_line_key_type_label(k.key_type)})", k.id ] },
+            {},
+            class: "dl-select" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :reseal_payload_json, "Canonical Archive Re-Seal Payload JSON", class: "dl-label" %>
+          <%= form.text_area :reseal_payload_json, rows: 3, required: true, readonly: true, value: @signature_request.archive_reseal_payload(actor_email: @reseal_keys.first.owner_email), class: "dl-textarea" %>
+        </div>
+        <div class="dl-field-group">
+          <%= form.label :reseal_signature_base64, "Archive Re-Seal Signature (Base64)", class: "dl-label" %>
+          <%= form.text_area :reseal_signature_base64, rows: 2, required: true, class: "dl-textarea" %>
+        </div>
+        <% if @reseal_keys.any?(&:classical?) && @reseal_keys.any?(&:post_quantum?) %>
+          <div class="dl-field-group">
+            <%= form.label :secondary_signing_key_id, "Secondary Hybrid Co-Signing Key (Optional)", class: "dl-label" %>
+            <%= form.select :secondary_signing_key_id,
+              [ [ "None (single key)", "" ] ] + @reseal_keys.map { |k| [ "#{k.label} — #{k.owner_name} (#{dotted_line_key_type_label(k.key_type)})", k.id ] },
+              {},
+              class: "dl-select" %>
+            <p class="dl-help">Pair one classical key and one post-quantum key over the exact same re-seal payload above.</p>
+          </div>
+          <div class="dl-field-group">
+            <%= form.label :secondary_reseal_signature_base64, "Secondary Hybrid Signature (Base64, Optional)", class: "dl-label" %>
+            <%= form.text_area :secondary_reseal_signature_base64, rows: 2, class: "dl-textarea" %>
+          </div>
+        <% end %>
+        <div class="dl-actions">
+          <%= form.submit "Re-Seal Archive", class: "dl-btn dl-btn-primary" %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="dl-card">
+    <h2 class="dl-card-title">Audit Trail</h2>
+    <div class="dl-table-wrap">
+      <table class="dl-table">
+        <thead>
+          <tr>
+            <th class="dl-num">#</th>
+            <th>Timestamp (UTC)</th>
+            <th>Event</th>
+            <th>Actor</th>
+            <th>IP Address</th>
+            <th>Event Hash</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @audit_events.each do |event| %>
+            <tr>
+              <td class="dl-num"><%= event.sequence_number %></td>
+              <td class="dl-tabular"><%= event.occurred_at.utc.strftime("%Y-%m-%d %H:%M:%S UTC") %></td>
+              <td><%= event.event_type.titleize %></td>
+              <td><%= event.actor_email.presence || "System" %></td>
+              <td class="dl-tabular"><%= event.ip_address.presence || "-" %></td>
+              <td><%= event.event_hash[0, 20] %>&hellip;</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% end %>

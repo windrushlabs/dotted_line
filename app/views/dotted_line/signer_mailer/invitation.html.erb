@@ -1,0 +1,21 @@
+<h1 style="margin: 0 0 12px; font-size: 20px; font-weight: 600; color: #0f172a;">Signature Requested</h1>
+
+<p style="margin: 0 0 16px;">Hello <%= @signer.name %>,</p>
+
+<p style="margin: 0 0 16px;">You have been asked to review and sign <strong><%= @signature_request.title %></strong> as <strong><%= @signer.role %></strong>.</p>
+
+<% if @signature_request.message.present? %>
+  <div style="margin: 0 0 20px; padding: 14px 16px; background-color: #f8fafc; border-left: 3px solid #1d4ed8; border-radius: 4px; color: #334155;">
+    <%= simple_format(@signature_request.message, style: "margin: 0;") %>
+  </div>
+<% end %>
+
+<p style="margin: 24px 0;">
+  <a href="<%= @signing_url %>" style="display: inline-block; padding: 12px 22px; background-color: #1d4ed8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 600;">Review and Sign Document</a>
+</p>
+
+<% if @signer.email_otp? %>
+  <p style="margin: 0 0 12px; font-size: 13px; color: #475569;">For security, you will be asked to enter a one-time verification code sent to this email address before signing.</p>
+<% end %>
+
+<p style="margin: 0; font-size: 13px; color: #64748b;">This signing link is unique to you. Please do not forward it to anyone else.</p>

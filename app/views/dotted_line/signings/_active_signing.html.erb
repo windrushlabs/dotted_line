@@ -1,0 +1,172 @@
+<div
+  data-controller="dl-signer"
+  data-dl-signer-pdf-url-value="<%= signing_pdf_path(@raw_token) %>"
+  data-dl-signer-worker-url-value="<%= asset_path("dotted_line/vendor/pdf.worker.min.js") %>"
+  data-dl-signer-wasm-assets-value="<%= dotted_line_pdfjs_wasm_assets.to_json %>"
+  data-dl-signer-signer-name-value="<%= @signer.name %>"
+  data-dl-signer-signer-id-value="<%= @signer.id %>"
+  data-dl-signer-signer-email-value="<%= @signer.email %>"
+  data-dl-signer-signer-role-value="<%= @signer.role %>"
+  data-dl-signer-signature-request-id-value="<%= @signature_request.id %>"
+  data-dl-signer-original-sha256-value="<%= @signature_request.original_sha256 %>"
+  data-dl-signer-package-merkle-root-value="<%= @displayed_package_merkle_root %>"
+  data-dl-signer-rp-id-value="<%= DottedLine.configuration.resolved_webauthn_rp_id %>"
+  data-dl-signer-signing-keys-value="<%= @signing_keys.map { |k| { id: k.id, label: k.label, key_type: k.key_type, credential_id: k.credential_id } }.to_json %>"
+  data-dl-signer-fields-value="<%= dotted_line_serialize_fields(@fields).to_json %>"
+  data-dl-signer-completed-fields-value="<%= dotted_line_serialize_fields(@completed_fields).to_json %>"
+  data-action="dl-signature-pad:apply@window->dl-signer#applySignature"
+>
+  <div class="dl-page-head">
+    <div>
+      <h1 class="dl-page-title"><%= @signature_request.title %></h1>
+      <p class="dl-subtitle">Signing as <strong><%= @signer.name %></strong> (<%= @signer.role %>)</p>
+    </div>
+
+    <div class="dl-actions">
+      <div data-controller="dl-dialog">
+        <button type="button" class="dl-btn" data-action="dl-dialog#open">Decline to Sign</button>
+        <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+          <div class="dl-dialog-head">
+            <h2 class="dl-dialog-title">Decline to Sign</h2>
+            <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+          </div>
+          <%= form_with url: signing_decline_path(@raw_token), method: :post do |form| %>
+            <div class="dl-dialog-body dl-form-grid">
+              <p style="margin: 0;">Declining cancels this signature request for all parties.</p>
+              <div class="dl-field-group">
+                <%= form.label :reason, "Reason (Optional)", class: "dl-label" %>
+                <%= form.text_area :reason, class: "dl-textarea", placeholder: "Share why you are declining this document." %>
+              </div>
+            </div>
+            <div class="dl-dialog-foot">
+              <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+              <button type="submit" class="dl-btn dl-btn-danger">Confirm Decline</button>
+            </div>
+          <% end %>
+        </dialog>
+      </div>
+    </div>
+  </div>
+
+  <% if @signature_request.message.present? %>
+    <div class="dl-card">
+      <p style="margin: 0;"><%= @signature_request.message %></p>
+    </div>
+  <% end %>
+
+  <% if @evidence_artifacts.present? %>
+    <div class="dl-card">
+      <h2 class="dl-card-title">Package Evidence Artifacts</h2>
+      <p class="dl-help" style="margin-bottom: 12px;">The SHA-256 digests below are bound into this signing package's Merkle root (<%= @displayed_package_merkle_root[0, 16] %>&hellip;).</p>
+      <%= render "dotted_line/shared/evidence_artifacts_table", evidence_artifacts: @evidence_artifacts, full_hash: true %>
+    </div>
+  <% end %>
+
+  <%= form_with url: signing_complete_path(@raw_token), method: :post, data: { turbo: false, action: "submit->dl-signer#disableSubmit" } do %>
+    <input type="hidden" name="expected_package_merkle_root" value="<%= @displayed_package_merkle_root %>">
+    <div class="dl-signing-bar">
+      <div>
+        <span class="dl-tabular" data-dl-signer-target="progressText">Loading document...</span>
+        <span class="dl-help" style="margin-left: 8px;">(Shortcut: <strong>N</strong> next field)</span>
+      </div>
+      <div class="dl-actions">
+        <button type="button" class="dl-btn" data-dl-signer-target="jumpBtn" data-action="dl-signer#jumpToNextField">Next Field</button>
+        <button type="submit" class="dl-btn dl-btn-primary" data-dl-signer-target="submitBtn" disabled>Finish and Sign</button>
+      </div>
+    </div>
+
+    <label class="dl-consent-box">
+      <input
+        type="checkbox"
+        name="consented"
+        value="1"
+        required
+        data-dl-signer-target="consentCheckbox"
+        data-action="change->dl-signer#onConsentChange"
+      >
+      <span>
+        <%= render "dotted_line/shared/consent_statement", signer: @signer, in_person: false %>
+      </span>
+    </label>
+
+    <% if @signing_keys.any? %>
+      <div class="dl-card" style="margin-bottom: 16px;">
+        <h2 class="dl-card-title">Cryptographic Key Signature (Optional)</h2>
+        <div class="dl-form-grid">
+          <div class="dl-field-group">
+            <label class="dl-label" for="dl_signing_key_select">Sign With Registered Key</label>
+            <select
+              id="dl_signing_key_select"
+              name="signing_key_id"
+              class="dl-select"
+              data-dl-signer-target="signingKeySelect"
+              data-action="change->dl-signer#onSigningKeyChange"
+            >
+              <option value="">No cryptographic key (visual signature only)</option>
+              <% @signing_keys.each do |key| %>
+                <option value="<%= key.id %>"><%= key.label %> (<%= dotted_line_key_type_label(key.key_type) %> &mdash; <%= key.fingerprint_sha256[0, 12] %>&hellip;)</option>
+              <% end %>
+            </select>
+          </div>
+
+          <div class="dl-hidden dl-form-grid" data-dl-signer-target="keySignPanel">
+            <div class="dl-hidden" data-dl-signer-target="passkeyActionWrap">
+              <button type="button" class="dl-btn" data-action="dl-signer#signWithPasskey">Sign Payload With Passkey</button>
+            </div>
+
+            <div class="dl-hidden dl-field-group" data-dl-signer-target="keyPayloadWrap">
+              <label class="dl-label" for="dl_key_payload_json">Canonical Payload JSON to Sign</label>
+              <textarea id="dl_key_payload_json" name="key_payload_json" rows="3" readonly class="dl-textarea" data-dl-signer-target="keyPayloadInput"></textarea>
+            </div>
+
+            <div class="dl-hidden dl-form-grid" data-dl-signer-target="detachedKeyWrap">
+              <div class="dl-field-group">
+                <label class="dl-label" for="dl_key_signature_base64">Detached Signature (Base64)</label>
+                <textarea id="dl_key_signature_base64" name="key_signature_base64" rows="2" class="dl-textarea" placeholder="Paste base64 signature over the canonical payload above" data-dl-signer-target="keySignatureInput" data-action="input->dl-signer#updateProgress"></textarea>
+              </div>
+            </div>
+
+            <% if @signing_keys.any?(&:classical?) && @signing_keys.any?(&:post_quantum?) %>
+              <% detached_secondary_keys = @signing_keys.reject(&:webauthn_es256?) %>
+              <% if detached_secondary_keys.any? %>
+                <div class="dl-field-group">
+                  <label class="dl-label" for="dl_secondary_signing_key_select">Secondary Hybrid Co-Signing Key (Optional)</label>
+                  <select
+                    id="dl_secondary_signing_key_select"
+                    name="secondary_signing_key_id"
+                    class="dl-select"
+                    data-dl-signer-target="secondarySigningKeySelect"
+                    data-action="change->dl-signer#onSecondaryKeyChange"
+                  >
+                    <option value="">None (single key)</option>
+                    <% detached_secondary_keys.each do |key| %>
+                      <option value="<%= key.id %>"><%= key.label %> (<%= dotted_line_key_type_label(key.key_type) %> &mdash; <%= key.fingerprint_sha256[0, 12] %>&hellip;)</option>
+                    <% end %>
+                  </select>
+                  <p class="dl-help">Pair one classical key and one post-quantum key over the exact same canonical payload.</p>
+                </div>
+
+                <div class="dl-hidden dl-field-group" data-dl-signer-target="secondaryDetachedKeyWrap">
+                  <label class="dl-label" for="dl_secondary_key_signature_base64">Secondary Hybrid Signature (Base64)</label>
+                  <textarea id="dl_secondary_key_signature_base64" name="secondary_key_signature_base64" rows="2" class="dl-textarea" placeholder="Paste base64 signature from your secondary hybrid key over the same payload" data-dl-signer-target="secondaryKeySignatureInput" data-action="input->dl-signer#updateProgress"></textarea>
+                </div>
+              <% end %>
+            <% end %>
+
+            <input type="hidden" name="authenticator_data_base64" data-dl-signer-target="authenticatorDataInput">
+            <input type="hidden" name="client_data_json" data-dl-signer-target="clientDataInput">
+            <p class="dl-help dl-hidden" data-dl-signer-target="keySignStatus" role="status"></p>
+          </div>
+        </div>
+      </div>
+    <% end %>
+
+    <div data-dl-signer-target="hiddenInputs"></div>
+  <% end %>
+
+  <section class="dl-pdf-viewport" data-dl-signer-target="viewport" aria-label="Document Preview">
+    <p class="dl-help">Loading PDF...</p>
+  </section>
+</div>
+
+<%= render "dotted_line/shared/signature_pad", saved_signatures: @saved_signatures %>

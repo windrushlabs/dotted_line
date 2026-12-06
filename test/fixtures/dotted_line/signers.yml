@@ -1,0 +1,26 @@
+alex:
+  signature_request: draft_nda
+  name: Alexandria Montgomerie-Vance
+  email: alexandria@acme-conglomerated.example.com
+  role: Client
+  signing_order: 1
+  status: pending
+  auth_mode: email_link
+
+bo:
+  signature_request: draft_nda
+  name: Bo Li
+  email: bo@windrush.example.com
+  role: Vendor
+  signing_order: 2
+  status: pending
+  auth_mode: email_link
+
+otp_signer:
+  signature_request: quick_consent
+  name: Priya Subramanian
+  email: priya@example.com
+  role: Signer
+  signing_order: 1
+  status: pending
+  auth_mode: email_otp

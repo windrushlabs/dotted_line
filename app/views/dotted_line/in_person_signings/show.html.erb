@@ -1,0 +1,147 @@
+<% content_for :title, "In-Person Collection — #{@signature_request.title} — #{DottedLine.configuration.app_name}" %>
+<% webauthn_enabled = DottedLine.configuration.webauthn_origin.present? %>
+
+<div
+  data-controller="dl-signer dl-in-person"
+  data-dl-signer-pdf-url-value="<%= pdf_signature_request_path(@signature_request) %>"
+  data-dl-signer-worker-url-value="<%= asset_path("dotted_line/vendor/pdf.worker.min.js") %>"
+  data-dl-signer-wasm-assets-value="<%= dotted_line_pdfjs_wasm_assets.to_json %>"
+  data-dl-signer-signer-name-value="<%= @signer.name %>"
+  data-dl-signer-signer-id-value="<%= @signer.id %>"
+  data-dl-signer-signer-email-value="<%= @signer.email %>"
+  data-dl-signer-signer-role-value="<%= @signer.role %>"
+  data-dl-signer-signature-request-id-value="<%= @signature_request.id %>"
+  data-dl-signer-original-sha256-value="<%= @signature_request.original_sha256 %>"
+  data-dl-signer-package-merkle-root-value="<%= @displayed_package_merkle_root %>"
+  data-dl-signer-fields-value="<%= dotted_line_serialize_fields(@fields).to_json %>"
+  data-dl-signer-completed-fields-value="<%= dotted_line_serialize_fields(@completed_fields).to_json %>"
+  data-dl-in-person-signature-request-id-value="<%= @signature_request.id %>"
+  data-dl-in-person-original-sha256-value="<%= @signature_request.original_sha256 %>"
+  data-dl-in-person-package-merkle-root-value="<%= @displayed_package_merkle_root %>"
+  data-dl-in-person-signer-id-value="<%= @signer.id %>"
+  data-dl-in-person-signer-email-value="<%= @signer.email %>"
+  data-dl-in-person-signer-role-value="<%= @signer.role %>"
+  data-dl-in-person-rp-id-value="<%= DottedLine.configuration.resolved_webauthn_rp_id %>"
+  data-dl-in-person-collector-keys-value="<%= @collector_keys.map { |k| { id: k.id, label: k.label, key_type: k.key_type, owner_email: k.owner_email, credential_id: k.credential_id } }.to_json %>"
+  data-action="dl-signature-pad:apply@window->dl-signer#applySignature dl-signer:fieldsChanged->dl-in-person#onFieldsChanged"
+>
+  <div class="dl-page-head">
+    <div>
+      <h1 class="dl-page-title">In-Person Signature Collection</h1>
+      <p class="dl-subtitle">Collecting physical signature from <strong><%= @signer.name %></strong> (<%= @signer.email %>, <%= @signer.role %>) for <strong><%= @signature_request.title %></strong>.</p>
+    </div>
+  </div>
+
+  <% if @evidence_artifacts.present? %>
+    <div class="dl-card" style="margin-bottom: 16px;">
+      <h2 class="dl-card-title">Package Evidence Artifacts</h2>
+      <%= render "dotted_line/shared/evidence_artifacts_table", evidence_artifacts: @evidence_artifacts, full_hash: true %>
+    </div>
+  <% end %>
+
+  <div class="dl-card" style="margin-bottom: 16px;">
+    <h2 class="dl-card-title">Step 1: Recipient Document Fields</h2>
+    <div class="dl-signing-bar" style="margin-bottom: 12px;">
+      <span class="dl-tabular" data-dl-signer-target="progressText">Loading document...</span>
+      <div class="dl-actions">
+        <button type="button" class="dl-btn" data-dl-signer-target="jumpBtn" data-action="dl-signer#jumpToNextField">Next Field</button>
+      </div>
+    </div>
+
+    <section class="dl-pdf-viewport" data-dl-signer-target="viewport" aria-label="Document Preview">
+      <p class="dl-help">Loading PDF...</p>
+    </section>
+  </div>
+
+  <%= form_with url: in_person_signature_request_signer_path(@signature_request, @signer), method: :post, data: { turbo: false, action: "submit->dl-signer#disableSubmit" } do %>
+    <input type="hidden" name="expected_package_merkle_root" value="<%= @displayed_package_merkle_root %>">
+    <div class="dl-card" style="margin-bottom: 16px;">
+      <h2 class="dl-card-title">Step 2: GPS Location and Recipient Consent</h2>
+      <p class="dl-help" data-dl-in-person-target="gpsStatusText">Capture device GPS coordinates to bind collection time and location into the audit certificate. If unavailable or denied, that status is explicitly recorded.</p>
+      <div class="dl-actions" style="margin: 10px 0 14px;">
+        <button type="button" class="dl-btn" data-action="dl-in-person#captureGps">Capture GPS Location</button>
+      </div>
+      <input type="hidden" name="gps[status]" value="unavailable" data-dl-in-person-target="gpsStatusInput">
+      <input type="hidden" name="gps[latitude]" data-dl-in-person-target="gpsLatInput">
+      <input type="hidden" name="gps[longitude]" data-dl-in-person-target="gpsLngInput">
+      <input type="hidden" name="gps[accuracy_meters]" data-dl-in-person-target="gpsAccuracyInput">
+      <input type="hidden" name="gps[captured_at]" data-dl-in-person-target="gpsCapturedAtInput">
+      <input type="hidden" name="gps[reason]" data-dl-in-person-target="gpsReasonInput">
+
+      <label class="dl-consent-box">
+        <input
+          type="checkbox"
+          name="consented"
+          value="1"
+          required
+          data-dl-signer-target="consentCheckbox"
+          data-action="change->dl-signer#onConsentChange"
+        >
+        <span>
+          <%= render "dotted_line/shared/consent_statement", signer: @signer, in_person: true %>
+        </span>
+      </label>
+    </div>
+
+    <div class="dl-card" style="margin: 16px 0;">
+      <h2 class="dl-card-title">Step 3: Collector Cryptographic Attestation</h2>
+      <% if @collector_keys.empty? %>
+        <p class="dl-errors">No active collector signing keys are available. <%= link_to "Register a signing key", new_signing_key_path %> before collecting in-person signatures.</p>
+      <% else %>
+        <p class="dl-help" style="margin-bottom: 12px;">After the recipient completes their signature above, attest with your collector signing key that you personally witnessed and collected this signature.</p>
+        <div class="dl-form-grid">
+          <div class="dl-field-group">
+            <label class="dl-label" for="dl_collector_key_select">Collector Signing Key</label>
+            <select
+              id="dl_collector_key_select"
+              name="collector_key_id"
+              class="dl-select"
+              data-dl-in-person-target="collectorKeySelect"
+              data-action="change->dl-in-person#onCollectorKeyChange"
+            >
+              <% @collector_keys.each do |key| %>
+                <option value="<%= key.id %>"><%= key.label %> &mdash; <%= key.owner_name %> (<%= dotted_line_key_type_label(key.key_type) %>)</option>
+              <% end %>
+            </select>
+          </div>
+
+          <% first_collector_is_webauthn = @collector_keys.first&.webauthn_es256? %>
+
+          <input type="hidden" name="collector_payload_json" data-dl-in-person-target="payloadInput">
+
+          <div class="<%= first_collector_is_webauthn ? "" : "dl-hidden" %>" data-dl-in-person-target="passkeyWrap">
+            <input type="hidden" name="collector_signature_base64" <%= first_collector_is_webauthn ? "" : "disabled" %> data-dl-in-person-target="passkeySignatureInput">
+            <% if webauthn_enabled %>
+              <button type="button" class="dl-btn" data-action="dl-in-person#attestWithPasskey">Sign Collector Attestation With Passkey</button>
+            <% else %>
+              <p class="dl-help">Configure <code>config.webauthn_origin</code> to enable browser passkey attestation.</p>
+            <% end %>
+          </div>
+
+          <div class="<%= first_collector_is_webauthn ? "dl-hidden" : "" %> dl-form-grid" data-dl-in-person-target="detachedWrap">
+            <div class="dl-field-group">
+              <label class="dl-label" for="dl_collector_payload_preview">Collector Attestation Payload JSON</label>
+              <textarea id="dl_collector_payload_preview" rows="3" readonly class="dl-textarea" data-dl-in-person-target="payloadPreview"></textarea>
+            </div>
+            <div class="dl-field-group">
+              <label class="dl-label" for="dl_collector_signature_base64">Collector Signature (Base64)</label>
+              <textarea id="dl_collector_signature_base64" name="collector_signature_base64" rows="2" class="dl-textarea" required <%= first_collector_is_webauthn ? "disabled" : "" %> data-dl-in-person-target="detachedSignatureInput"></textarea>
+            </div>
+          </div>
+
+          <input type="hidden" name="authenticator_data_base64" data-dl-in-person-target="authenticatorDataInput">
+          <input type="hidden" name="client_data_json" data-dl-in-person-target="clientDataInput">
+          <p class="dl-help dl-hidden" data-dl-in-person-target="attestStatus" role="status"></p>
+
+          <div class="dl-actions">
+            <button type="submit" class="dl-btn dl-btn-primary" data-dl-signer-target="submitBtn" disabled>Complete In-Person Collection</button>
+          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <div data-dl-signer-target="hiddenInputs"></div>
+  <% end %>
+</div>
+
+<%= render "dotted_line/shared/signature_pad", draw_hint: "Hand device to the recipient to draw their signature.", typed_input_id: "dl_in_person_typed_signature" %>
