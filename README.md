@@ -1,5 +1,10 @@
 # DottedLine
 
+[![Gem Version](https://img.shields.io/gem/v/dotted_line)](https://rubygems.org/gems/dotted_line)
+[![Downloads](https://img.shields.io/gem/dt/dotted_line)](https://rubygems.org/gems/dotted_line)
+[![CI](https://img.shields.io/github/actions/workflow/status/windrushlabs/dotted_line/ci.yml?branch=main&label=CI)](https://github.com/windrushlabs/dotted_line/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/windrushlabs/dotted_line)](MIT-LICENSE)
+
 DottedLine is an MIT-licensed, mountable Rails Engine for PDF electronic signatures with cryptographic provenance.
 
 > **Early release:** DottedLine is at version 0.0.x. Its public API, configuration options, and database schema may change between releases without a deprecation period. Pin an exact version and test it thoroughly before relying on it for production signatures.
