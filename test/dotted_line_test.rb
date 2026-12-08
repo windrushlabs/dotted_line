@@ -1,8 +1,8 @@
 require "test_helper"
 
 class DottedLineTest < ActiveSupport::TestCase
-  test "it has version 0.0.1" do
-    assert_equal "0.0.1", DottedLine::VERSION
+  test "it has version 0.0.2" do
+    assert_equal "0.0.2", DottedLine::VERSION
   end
 
   test "engine configures parameter and redirect log filters for signing secrets" do

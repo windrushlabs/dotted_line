@@ -2,6 +2,11 @@
 
 All notable changes to DottedLine are documented in this file.
 
+## 0.0.2 - 2026-12-07
+
+### Changed
+- Updated the locked development and test dependencies, including WebMock 4.4.0. The engine's code and runtime dependency requirements are unchanged.
+
 ## 0.0.1 - 2026-12-06
 
 Initial release of DottedLine, an MIT-licensed mountable Rails Engine for PDF electronic signatures with cryptographic provenance.

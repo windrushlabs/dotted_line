@@ -5,7 +5,7 @@ DottedLine is an MIT-licensed, mountable Rails Engine gem (`isolate_namespace Do
 ## Repositories
 
 - Development happens in the private `windrushlabs/dotted_line_internal` (`origin`): branches, PRs, reviews, and issues.
-- `windrushlabs/dotted_line` is the public repo the gemspec links to. It receives only `main` and release tags, pushed when the user asks for a release. Never push branches or open PRs there.
+- `windrushlabs/dotted_line` is the public repo the gemspec links to. It never receives internal history: each release the user asks for goes there as one new commit on its `main`, made with `git commit-tree` from the internal release tag's tree, whose only parent is the previous public release commit (none for the first), tagged with the version. Before pushing, confirm `git merge-base <new commit> origin/main` finds no common commit. Never push internal commits, branches, or PRs there.
 
 ## Stack & Conventions
 
