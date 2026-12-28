@@ -1,4 +1,5 @@
 require "base64"
+require "combine_pdf"
 require "digest"
 require "json"
 require "pdf/reader"
@@ -18,7 +19,7 @@ module DottedLine
     has_many :key_signatures, -> { order(:signed_at, :id) }, class_name: "DottedLine::KeySignature", dependent: :restrict_with_exception
     has_many :evidence_artifacts, -> { order(:id) }, class_name: "DottedLine::EvidenceArtifact", dependent: :destroy
 
-    enum :status, %w[ draft sent completed declined ].index_by(&:itself)
+    enum :status, %w[ draft sent completed declined voided ].index_by(&:itself)
 
     before_validation :default_title_from_pdf
 
@@ -797,6 +798,20 @@ module DottedLine
       notifications.map(&:first)
     end
 
+    def void!(actor_email: nil, ip_address: nil, user_agent: nil)
+      with_lock do
+        raise SigningError, "Only a signature request that is out for signing can be voided" unless sent?
+        raise SigningError, "Everyone has signed this request, so it can no longer be voided" if ready_to_finalize?
+
+        update!(status: "voided")
+        record_audit_event!(event_type: "signature_request_voided", actor_email:, ip_address:, user_agent:)
+      end
+
+      DottedLine.instrument("signature_request.voided", signature_request_id: id, actor_email:)
+
+      self
+    end
+
     def advance_after_signer!
       remaining = signers.where(status: %w[pending notified])
       return [ [], true ] if remaining.empty?
@@ -820,6 +835,7 @@ module DottedLine
     end
 
     def finalize_completion!(ip_address: nil, user_agent: nil)
+      reload
       return self if completed? && signed_pdf.attached?
       raise SigningError, "Every signer must sign before the signature request can be sealed" unless ready_to_finalize?
 
@@ -892,7 +908,7 @@ module DottedLine
       )
 
       completion_recipients.each do |recipient_email|
-        SignatureRequestMailer.completed(self, recipient_email).deliver_now
+        SignatureRequestMailer.completed(self, recipient_email).deliver_later
       end
 
       self
@@ -916,9 +932,12 @@ module DottedLine
       reader = PDF::Reader.new(StringIO.new(pdf_bytes))
       raise SigningError, "This PDF is password-protected or restricted. Upload an unprotected copy." if reader.objects.encrypted?
 
+      CombinePDF.parse(pdf_bytes) if DottedLine.configuration.resolved_pdf_stamper.is_a?(PdfStampers::PrawnCombinePdf)
       reader.page_count
     rescue PDF::Reader::MalformedPDFError, PDF::Reader::UnsupportedFeatureError
       raise SigningError, "This PDF could not be read. Upload a different file."
+    rescue CombinePDF::ParsingError
+      raise SigningError, "This PDF cannot be stamped with signatures, usually because it has layers. Upload a flattened copy."
     end
 
     def default_title_from_pdf

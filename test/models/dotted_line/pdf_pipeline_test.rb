@@ -26,6 +26,21 @@ module DottedLine
       assert_includes reader.pages[1].text, signature_request.audit_chain_head_sha256
     end
 
+    test "stamper shrinks characters that are wider than a narrow field" do
+      signature_request = dotted_line_signature_requests(:draft_nda)
+      attach_sample_pdf(signature_request, :original_pdf)
+      signature_request.save!
+      alex = dotted_line_signers(:alex)
+      signature_request.fields.create!(signer: alex, field_type: "text", page: 1, x: 0.1, y: 0.1, width: 0.025, height: 0.042, value: "M", filled_at: Time.current)
+      signature_request.fields.create!(signer: alex, field_type: "initials", page: 1, x: 0.5, y: 0.1, width: 0.025, height: 0.042, value: "W", filled_at: Time.current)
+      signature_request.fields.create!(signer: alex, field_type: "text", page: 1, x: 0.1, y: 0.2, width: 0.0133, height: 0.06, value: "z", filled_at: Time.current)
+
+      page_text = PDF::Reader.new(StringIO.new(PdfStampers::PrawnCombinePdf.new.stamp(signature_request:))).pages.first.text
+
+      assert_match(/M\s+W/, page_text)
+      assert_includes page_text, "z"
+    end
+
     test "pkcs7 sealer embeds PKCS7 signature via rubrik and timestamps final digest via TSA client" do
       cert, key = generate_test_certificate_and_key
       signature_request = dotted_line_signature_requests(:draft_nda)

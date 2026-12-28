@@ -64,6 +64,58 @@ module DottedLine
       assert_equal "application/pdf", response.media_type
     end
 
+    test "signer sees a retryable message when the sms provider fails and keeps an earlier working code" do
+      signature_request = dotted_line_signature_requests(:quick_consent)
+      attach_sample_pdf(signature_request, :original_pdf)
+      signature_request.save!
+      sent_code = nil
+      provider_down = ->(phone_number:, code:, signer:) { raise Net::ReadTimeout, "AC-provider-account #{phone_number}" }
+      provider_up = ->(phone_number:, code:, signer:) { sent_code = code; { delivery_id: "SM1", provider: "twilio" } }
+      DottedLine.configure { |c| c.sms_adapter = provider_down }
+      signer = dotted_line_signers(:otp_signer)
+      signer.update!(auth_mode: "sms_otp", phone_number: "+15551234567")
+      signature_request.send_out!
+      raw_token = ActionMailer::Base.deliveries.last.text_part.body.to_s[%r{/sign/s/([A-Za-z0-9_-]+)}, 1]
+
+      Rails.logger.expects(:error).at_least_once.with { |message| message.exclude?(signer.phone_number) }
+      report = assert_error_reported(Net::ReadTimeout) { post signing_otp_path(raw_token) }
+      assert_equal signer.id, report.context[:signer_id]
+      assert_redirected_to signing_path(raw_token)
+      follow_redirect!
+      assert_includes response.body, "We couldn&#39;t send your verification code."
+      refute_includes response.body, "AC-provider-account"
+      assert_includes response.body, "Send Verification Code"
+      refute_includes response.body, "6-Digit Verification Code"
+      refute_includes signature_request.audit_events.pluck(:event_type), "otp_sent"
+
+      DottedLine.configure { |c| c.sms_adapter = provider_up }
+      post signing_otp_path(raw_token)
+      DottedLine.configure { |c| c.sms_adapter = provider_down }
+      post signing_otp_path(raw_token)
+      post signing_verify_otp_path(raw_token), params: { otp_code: sent_code }
+      assert_equal "Phone number verified.", flash[:notice]
+
+      DottedLine.configure { |c| c.sms_adapter = nil }
+      assert_error_reported(ConfigurationError) { post signing_otp_path(raw_token) }
+      refute_includes flash[:alert], "adapter"
+    end
+
+    test "signer sees a retryable message when the verification email cannot be sent" do
+      signature_request = dotted_line_signature_requests(:quick_consent)
+      attach_sample_pdf(signature_request, :original_pdf)
+      signature_request.save!
+      signature_request.send_out!
+      raw_token = ActionMailer::Base.deliveries.last.text_part.body.to_s[%r{/sign/s/([A-Za-z0-9_-]+)}, 1]
+
+      Mail::TestMailer.any_instance.stubs(:deliver!).raises(Net::SMTPServerBusy, "451 mail.internal.example.com")
+      assert_error_reported(Net::SMTPServerBusy) { post signing_otp_path(raw_token) }
+
+      follow_redirect!
+      assert_includes response.body, "We couldn&#39;t send your verification code."
+      refute_includes response.body, "mail.internal.example.com"
+      refute_includes signature_request.audit_events.pluck(:event_type), "otp_sent"
+    end
+
     test "otp signer cannot decline before verifying email" do
       signature_request = dotted_line_signature_requests(:quick_consent)
       attach_sample_pdf(signature_request, :original_pdf)

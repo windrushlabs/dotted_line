@@ -32,7 +32,7 @@ module DottedLine
     def self.find_by_raw_token(raw_token)
       return nil if raw_token.blank?
 
-      find_by(token_digest: digest_token(raw_token))
+      joins(:signature_request).merge(SignatureRequest.not_voided).find_by(token_digest: digest_token(raw_token))
     end
 
     def self.compute_fields_sha256(fields_list, field_values = {})
@@ -118,6 +118,7 @@ module DottedLine
 
     def issue_otp!(ip_address: nil, user_agent: nil)
       raw_code = format("%06d", SecureRandom.random_number(1_000_000))
+      yield raw_code if block_given?
       update!(
         otp_code_digest: otp_digest(raw_code),
         otp_sent_at: Time.current,
@@ -135,13 +136,12 @@ module DottedLine
         raise ConfigurationError, "SMS adapter is not configured" unless adapter
 
         raw_code = format("%06d", SecureRandom.random_number(1_000_000))
+        delivery_result = with_delivery_errors { adapter.call(phone_number:, code: raw_code, signer: self) }
         update!(
           otp_code_digest: otp_digest(raw_code),
           otp_sent_at: Time.current,
           otp_attempts: 0
         )
-
-        delivery_result = adapter.call(phone_number:, code: raw_code, signer: self)
 
         meta = normalize_sms_delivery_result(delivery_result)
         if signed_at.nil?
@@ -150,8 +150,9 @@ module DottedLine
         record_otp_event("otp_sent", ip_address:, user_agent:, extra_payload: meta.merge("phone_last4" => phone_number.to_s.last(4)))
         meta
       else
-        raw_code = issue_otp!(ip_address:, user_agent:)
-        SignerMailer.otp_code(self, raw_code).deliver_now
+        issue_otp!(ip_address:, user_agent:) do |raw_code|
+          with_delivery_errors { SignerMailer.otp_code(self, raw_code).deliver_now }
+        end
         { "channel" => "email" }
       end
     end
@@ -614,6 +615,12 @@ module DottedLine
       Base64.strict_decode64(value.to_s)
     rescue ArgumentError
       raise SigningError, message
+    end
+
+    def with_delivery_errors
+      yield
+    rescue StandardError
+      raise DeliveryError, "Verification code could not be delivered"
     end
 
     def normalize_sms_delivery_result(result)

@@ -81,11 +81,16 @@ module DottedLine
       signature_request.save!
 
       signer = dotted_line_signers(:alex)
+      no_fields_notice = "[data-dl-fieldless-signer-id='#{signer.id}']:not(.dl-hidden)"
+      get signature_request_path(signature_request)
+      assert_select no_fields_notice
 
       post signature_request_fields_path(signature_request), params: {
         field: { field_type: "signature", signer_id: signer.id, page: 1, x: 0.12, y: 0.72, width: 0.26, height: 0.06, required: true }
       }, as: :json
       assert_response :created
+      get signature_request_path(signature_request)
+      assert_select no_fields_notice, count: 0
 
       post send_out_signature_request_path(signature_request)
       assert_redirected_to signature_request_path(signature_request)
@@ -98,6 +103,28 @@ module DottedLine
       assert_response :success
       refute_includes response.body, raw_token
       assert_includes response.body, signature_request.reload.original_sha256
+    end
+
+    test "voiding a sent request makes its signing link and PDF unavailable" do
+      signature_request = dotted_line_signature_requests(:draft_nda)
+      attach_sample_pdf(signature_request, :original_pdf)
+      signature_request.save!
+      signature_request.send_out!
+      raw_token = ActionMailer::Base.deliveries.last.text_part.body.to_s[%r{/sign/s/([A-Za-z0-9_-]+)}, 1]
+      get signing_pdf_path(raw_token)
+      assert_response :success
+
+      post void_signature_request_path(signature_request)
+
+      assert_redirected_to signature_request_path(signature_request)
+      get signing_path(raw_token)
+      assert_response :not_found
+      get signing_pdf_path(raw_token)
+      assert_response :not_found
+
+      get signature_request_path(signature_request)
+      assert_response :success
+      assert_select "form[action=?]", void_signature_request_path(signature_request), count: 0
     end
 
     test "deleting a draft signature request created in the admin ui removes it" do

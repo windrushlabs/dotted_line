@@ -1,6 +1,6 @@
 module DottedLine
   class SignatureRequestsController < AdminController
-    before_action :set_signature_request, only: %i[show edit update destroy pdf signed_pdf tsa_token manifest checksums verification_bundle send_out seal seal_with_collector_key reseal_archive]
+    before_action :set_signature_request, only: %i[show edit update destroy pdf signed_pdf tsa_token manifest checksums verification_bundle send_out void seal seal_with_collector_key reseal_archive]
 
     def index
       @signature_requests = SignatureRequest.includes(:signers).with_attached_signed_pdf.order(updated_at: :desc)
@@ -158,6 +158,17 @@ module DottedLine
         user_agent: request.user_agent
       )
       redirect_to signature_request_path(@signature_request), notice: "Signature request sent to signers."
+    rescue SigningError => e
+      redirect_to signature_request_path(@signature_request), alert: e.message
+    end
+
+    def void
+      @signature_request.void!(
+        actor_email: current_actor_email,
+        ip_address: request.remote_ip,
+        user_agent: request.user_agent
+      )
+      redirect_to signature_request_path(@signature_request), notice: "Signature request voided. Its signing links no longer work."
     rescue SigningError => e
       redirect_to signature_request_path(@signature_request), alert: e.message
     end

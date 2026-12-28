@@ -2,6 +2,10 @@ module DottedLine
   class Engine < ::Rails::Engine
     isolate_namespace DottedLine
 
+    def self.pdfjs_cmaps
+      Dir.glob("dotted_line/vendor/cmaps/*.bcmap", base: root.join("vendor/assets/javascripts"))
+    end
+
     initializer "dotted_line.assets" do |app|
       if app.config.respond_to?(:assets)
         if defined?(Sprockets)
@@ -24,7 +28,7 @@ module DottedLine
             dotted_line/vendor/pdf.worker.min.js
             dotted_line/vendor/wasm/jbig2.wasm
             dotted_line/vendor/wasm/openjpeg.wasm
-          ]
+          ] + Engine.pdfjs_cmaps
         end
       end
     end

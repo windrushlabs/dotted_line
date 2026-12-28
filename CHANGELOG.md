@@ -2,6 +2,25 @@
 
 All notable changes to DottedLine are documented in this file.
 
+## 0.0.3 - 2026-12-28
+
+### Added
+- The Send dialog shows "No fields placed" next to each signer who has none.
+- Void a sent signature request from its page or with `SignatureRequest#void!`, for example when it went to the wrong address. Voiding ends signing, disables every signer's link, is recorded in the audit trail, and emits `dotted_line.signature_request.voided`. A request that everyone has signed can no longer be voided. No migration is needed.
+
+### Changed
+- The email with the completed PDF is now sent through Active Job, so one failed delivery no longer stops the others or shows the last signer an error. Production apps need a running queue worker.
+
+### Fixed
+- PDFs signed with `SignatureRequest.sign_programmatically!` no longer print "Audit Chain Integrity: Verification Failed" and an outdated audit chain head when the audit trail is intact. PDFs signed with 0.0.1 or 0.0.2 keep the wrong text, because the signed file cannot change; the request page and `SignatureRequest#verify_audit_chain` show the correct result.
+- A PDF that the default stamper cannot rebuild, usually because it has layers, is now refused when it is sent or sealed. Before, sealing failed only after everyone had signed.
+- The signing page now tells signers to ask the sender for any listed evidence file they have not seen.
+- A wide letter in a narrow text box, such as "M" in a middle initial box, no longer stops the signed PDF from being created after the last signer finishes. Requests already stuck this way can be completed with Retry Sealing.
+- The signature pad draws under the finger on phones narrower than about 400 pixels. Before, the ink trailed behind it.
+- The builder and signing pages now show Chinese, Japanese, and Korean text in PDFs that rely on predefined character maps. Before, that text was blank. The gem now bundles PDF.js's character maps.
+- The documentation no longer calls signing links single-use, and says that the completed PDF is emailed to every signer whichever verification mode is used.
+- A signer whose verification code cannot be sent, by text message or email, now sees a message asking them to try again. Before, the page failed with an error, and reloading it asked for a code that never arrived. The provider's error goes to `Rails.error` and is never shown to the signer; the log gets only its class. A code sent earlier keeps working, and the audit trail no longer records a failed email as sent. `Signer#deliver_otp!` now raises `DottedLine::DeliveryError`, with the original error as its cause.
+
 ## 0.0.2 - 2026-12-07
 
 ### Changed

@@ -260,7 +260,7 @@ export default class extends Controller {
     const canvas = this.canvasTarget
     const rect = canvas.getBoundingClientRect()
     const dpr = window.devicePixelRatio || 1
-    const width = Math.max(rect.width, 320)
+    const width = rect.width || 320
     const height = Math.max(rect.height, 160)
 
     canvas.width = Math.round(width * dpr)

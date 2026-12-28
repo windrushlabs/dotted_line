@@ -58,6 +58,7 @@ module DottedLine
       assert_equal "true", request.fields.find_by!(field_type: "checkbox").value
       assert_equal 1, request.key_signatures.count
       assert request.key_signatures.first.verification_result.valid?
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
       assert_equal 2, ActionMailer::Base.deliveries.size
       assert ActionMailer::Base.deliveries.all? { |mail| mail.subject.include?("Completed") }
 
@@ -67,6 +68,8 @@ module DottedLine
       assert_includes cert_text, "Auth: Programmatic"
       assert_includes cert_text, "jobs@acme.example.com"
       refute_includes cert_text, "Auth: Email Link"
+      assert_includes cert_text, "Audit Chain Integrity: Verified"
+      assert_includes cert_text, signed_event.event_hash
     end
 
     test "sign_programmatically! requires proof of signer, enforces saved signature ownership, and rolls back on failure" do

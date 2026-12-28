@@ -202,6 +202,7 @@ module DottedLineTestHelpers
 end
 
 class ActiveSupport::TestCase
+  include ActiveJob::TestHelper
   include DottedLineTestHelpers
 
   teardown do

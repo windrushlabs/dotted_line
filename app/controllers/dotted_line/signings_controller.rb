@@ -113,7 +113,10 @@ module DottedLine
       @signer.deliver_otp!(ip_address: request.remote_ip, user_agent: request.user_agent)
       destination = @signer.sms_otp? ? "phone ending in #{@signer.phone_number.to_s.last(4)}" : @signer.email
       redirect_to signing_path(params[:token]), notice: "A 6-digit verification code has been sent to #{destination}."
-    rescue SigningError, ConfigurationError => e
+    rescue DeliveryError, ConfigurationError => e
+      report_delivery_failure(e.cause || e)
+      redirect_to signing_path(params[:token]), alert: "We couldn't send your verification code. Please try again. If it keeps happening, contact the person who sent you this document."
+    rescue SigningError => e
       redirect_to signing_path(params[:token]), alert: e.message
     end
 
@@ -256,6 +259,11 @@ module DottedLine
 
       message = key_auth_pending? ? "Verify your cryptographic key to continue." : "Complete verification to continue."
       redirect_to signing_path(params[:token]), alert: message
+    end
+
+    def report_delivery_failure(error)
+      Rails.logger.error("[DottedLine] Verification code delivery failed for signer #{@signer.id}: #{error.class}")
+      Rails.error.report(error, severity: :error, context: { signer_id: @signer.id, signature_request_id: @signer.signature_request_id })
     end
 
     def record_view

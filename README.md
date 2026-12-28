@@ -23,7 +23,7 @@ It ships with a self-contained Hotwire + `pdf.js` builder and signer UI (zero ho
 
 ## Requirements
 
-- Ruby `>= 3.3.0` (tested in CI on Ruby `4.0.10`)
+- Ruby `>= 3.3.0` (tested in CI on Ruby 3.3, 3.4, 4.0, and 4.1)
 - Rails `~> 8.1` with Active Storage, Action Mailer, and Active Job
 - Database: **SQLite 3** or **PostgreSQL** (migrations use JSON column defaults, so MySQL is not currently supported)
 
@@ -95,6 +95,7 @@ DottedLine.configure do |config|
 
   # Optional SMS OTP adapter (required when adding signers with auth_mode: "sms_otp").
   # Must respond to #call(phone_number:, code:, signer:) and return a Hash such as { delivery_id: "...", provider: "..." }.
+  # Raise an error when the provider refuses the message or can't be reached: the signer is asked to try again, and the error goes to Rails.error.
   # config.sms_adapter = ->(phone_number:, code:, signer:) { { delivery_id: "SM...", provider: "twilio" } }
 
   # OTP security settings.
@@ -107,13 +108,13 @@ DottedLine.configure do |config|
 end
 ```
 
-Signing links are built with Action Mailer's `default_url_options`, so configure your production host there. OTP and key-challenge endpoints are rate limited via your application's cache store.
+Signing links are built with Action Mailer's `default_url_options`, so configure your production host there. Keep its `raise_delivery_errors` on in production (Rails' default); with it off, a verification email that fails is treated as sent. Completion emails are sent through Active Job, so run a queue worker in production. OTP and key-challenge endpoints are rate limited via your application's cache store.
 
 ## Signer Authentication Modes
 
 | Mode | Description |
 |---|---|
-| `email_link` | Unguessable single-use SHA-256-digested bearer link emailed to the signer. |
+| `email_link` | Unguessable SHA-256-digested bearer link emailed to the signer. |
 | `email_otp` | Email link gated behind a 6-digit email one-time code before viewing or signing. |
 | `sms_otp` | Email link gated behind a 6-digit SMS one-time code sent via `config.sms_adapter` to an E.164 phone number. |
 | `in_person` | Collector-hosted signing session (`/sign/requests/:id/signers/:signer_id/in_person`) capturing device GPS (or explicit denied/unavailable status) and attested by the collector's active `SigningKey`. No email invitation is sent. |
@@ -213,6 +214,7 @@ DottedLine instruments lifecycle events on `ActiveSupport::Notifications`:
 - `dotted_line.signature_request.completed`
 - `dotted_line.signature_request.archive_resealed`
 - `dotted_line.signature_request.declined`
+- `dotted_line.signature_request.voided`
 - `dotted_line.signing_key.rotated`
 - `dotted_line.signing_key.revoked`
 
@@ -220,12 +222,12 @@ DottedLine instruments lifecycle events on `ActiveSupport::Notifications`:
 
 - **Token & secret hygiene**: Raw signing tokens and OTP codes are never persisted in the database or passed to Active Job; only SHA-256 digests (`token_digest`, `otp_code_digest`) are stored.
 - **Log redaction**: The engine automatically registers parameter filters (`token`, `otp_code`, `signature_data`, `key_signature_base64`, `collector_signature_base64`, `private_key`) and a redirect filter (`%r{/s/[^/?#]+}`) on Rails' configuration. Because Rails' request logger and reverse proxies record the raw URL path before routing (`Started GET "/sign/s/<token>"`), configure your reverse proxy, ingress, and Rails request logger to redact `/s/[^/?#]+` paths in production.
-- **Link lifetime**: Signing links do not expire on a wall-clock timer. While a signer is waiting to sign, an admin can resend the invitation (which rotates `token_digest` and invalidates the previous link). After a signer signs or declines, the ability to sign ends immediately, but the original link retains read/download access (to the completed PDF, manifest, checksums, and verification bundle after completion, or the original PDF and status summary after declining) with no built-in expiry or post-completion revocation. For sensitive documents, use `email_otp`, `sms_otp`, or `key` authentication so every fresh browser session must verify before viewing or downloading.
+- **Link lifetime**: Signing links do not expire on a wall-clock timer. While a signer is waiting to sign, an admin can resend the invitation (which rotates `token_digest` and invalidates the previous link). While a request is out for signing and someone still has to sign, an admin can also void it (`SignatureRequest#void!`), which ends signing and disables every signer's link. After a signer signs or declines, the ability to sign ends immediately, but the original link retains read/download access (to the completed PDF, manifest, checksums, and verification bundle after completion, or the original PDF and status summary after declining) with no built-in expiry or post-completion revocation. For sensitive documents, use `email_otp`, `sms_otp`, or `key` authentication so every fresh browser session must verify before viewing or downloading from the link. The completed PDF is emailed as an attachment to every signer, and to the sender when their email is recorded, whichever mode is used.
 - See [SECURITY.md](SECURITY.md) for security policy details and vulnerability reporting.
 
 ## Limitations
 
-- The default `PrawnCombinePdf` stamper rewrites the PDF, so any digital signature already present on an uploaded document does not survive. Upload unsigned documents.
+- The default `PrawnCombinePdf` stamper rewrites the PDF, so any digital signature already present on an uploaded document does not survive. Upload unsigned documents. It also cannot rebuild PDFs with layers (optional content), so sending or sealing one is refused: upload a flattened copy or use the `Qpdf` stamper.
 - Stamped text uses the bundled DejaVu Sans font, which covers Latin, Greek, and Cyrillic scripts. Other scripts, such as Chinese, Japanese, and Korean, require a custom stamper.
 - The built-in digital seal is a detached PKCS#7 (CMS) signature, not a PAdES baseline profile.
 - X.509 signing keys are treated as public-key containers (certificate chain, expiry, and CRL/OCSP checks are not yet enforced).
@@ -252,5 +254,6 @@ Third-party assets bundled in this gem are distributed under their own permissiv
 - **DejaVu Fonts**: [lib/dotted_line/fonts/LICENSE-DejaVu.txt](lib/dotted_line/fonts/LICENSE-DejaVu.txt)
 - **PDF.js (v6.5.438)**: Apache License 2.0 — [vendor/assets/javascripts/dotted_line/vendor/LICENSE-pdfjs-Apache-2.0.txt](vendor/assets/javascripts/dotted_line/vendor/LICENSE-pdfjs-Apache-2.0.txt)
 - **PDF.js JBIG2 & OpenJPEG WASM decoders**: BSD / Apache-2.0 — see `vendor/assets/javascripts/dotted_line/vendor/wasm/LICENSE_*.txt`
+- **PDF.js character maps (Adobe CMap resources)**: BSD — [vendor/assets/javascripts/dotted_line/vendor/cmaps/LICENSE](vendor/assets/javascripts/dotted_line/vendor/cmaps/LICENSE)
 - **Turbo (v8.0.23)**: MIT License — [vendor/assets/javascripts/dotted_line/vendor/LICENSE-turbo-MIT.txt](vendor/assets/javascripts/dotted_line/vendor/LICENSE-turbo-MIT.txt)
 - **Stimulus (v3.2.1)**: MIT License — [vendor/assets/javascripts/dotted_line/vendor/LICENSE-stimulus-MIT.txt](vendor/assets/javascripts/dotted_line/vendor/LICENSE-stimulus-MIT.txt)

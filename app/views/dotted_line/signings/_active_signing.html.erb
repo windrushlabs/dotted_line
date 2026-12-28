@@ -57,6 +57,7 @@
   <% if @evidence_artifacts.present? %>
     <div class="dl-card">
       <h2 class="dl-card-title">Package Evidence Artifacts</h2>
+      <p class="dl-help" style="margin-bottom: 8px;">Before you sign, ask the sender for any file listed here that you have not seen.</p>
       <p class="dl-help" style="margin-bottom: 12px;">The SHA-256 digests below are bound into this signing package's Merkle root (<%= @displayed_package_merkle_root[0, 16] %>&hellip;).</p>
       <%= render "dotted_line/shared/evidence_artifacts_table", evidence_artifacts: @evidence_artifacts, full_hash: true %>
     </div>

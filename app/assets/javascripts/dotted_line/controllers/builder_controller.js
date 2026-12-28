@@ -268,6 +268,16 @@ export default class extends Controller {
       el.appendChild(handle)
       overlay.appendChild(el)
     })
+
+    this.fieldsValue = this.fields
+    this.syncFieldlessSigners()
+  }
+
+  syncFieldlessSigners() {
+    document.querySelectorAll("[data-dl-fieldless-signer-id]").forEach((el) => {
+      const signerId = Number(el.dataset.dlFieldlessSignerId)
+      el.classList.toggle("dl-hidden", this.fields.some((field) => field.signer_id === signerId))
+    })
   }
 
   applyFieldBoxStyles(el, field) {

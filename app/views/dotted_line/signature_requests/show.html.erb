@@ -27,7 +27,12 @@
               <p>Send <strong><%= @signature_request.title %></strong> to the signers below? Signers in order 1 receive their private signing link by email immediately.</p>
               <ul>
                 <% @signers.each do |signer| %>
-                  <li>Order <%= signer.signing_order %>: <strong><%= signer.name %></strong> (<%= signer.email %>) &mdash; <%= signer.role %>, <%= signer.auth_mode.titleize %></li>
+                  <li>
+                    Order <%= signer.signing_order %>: <strong><%= signer.name %></strong> (<%= signer.email %>) &mdash; <%= signer.role %>, <%= signer.auth_mode.titleize %>
+                    <%= tag.span "No fields placed",
+                      class: [ "dl-badge dl-badge-warning", "dl-hidden": @fields.any? { |field| field.signer_id == signer.id } ],
+                      data: { dl_fieldless_signer_id: signer.id } %>
+                  </li>
                 <% end %>
               </ul>
             </div>
@@ -72,6 +77,23 @@
       <% end %>
       <% if @signature_request.sent? && @signature_request.ready_to_finalize? %>
         <%= button_to "Retry Sealing", seal_signature_request_path(@signature_request), method: :post, class: "dl-btn dl-btn-primary" %>
+      <% elsif @signature_request.sent? %>
+        <div data-controller="dl-dialog">
+          <button type="button" class="dl-btn dl-btn-danger" data-action="dl-dialog#open">Void Request</button>
+          <dialog class="dl-dialog" data-dl-dialog-target="dialog" data-action="click->dl-dialog#backdropClose">
+            <div class="dl-dialog-head">
+              <h2 class="dl-dialog-title">Void Signature Request</h2>
+              <button type="button" class="dl-btn dl-btn-ghost dl-btn-sm" aria-label="Close dialog" data-action="dl-dialog#close">&times;</button>
+            </div>
+            <div class="dl-dialog-body">
+              <p>Void <strong><%= @signature_request.title %></strong>? Nobody will be able to open or sign it from their link, including anyone who has already signed. Signers are not notified. This action cannot be undone.</p>
+            </div>
+            <div class="dl-dialog-foot">
+              <button type="button" class="dl-btn" data-action="dl-dialog#close">Cancel</button>
+              <%= button_to "Void Request", void_signature_request_path(@signature_request), method: :post, class: "dl-btn dl-btn-danger" %>
+            </div>
+          </dialog>
+        </div>
       <% end %>
     <% end %>
   </div>

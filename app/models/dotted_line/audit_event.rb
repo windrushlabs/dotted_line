@@ -23,6 +23,7 @@ module DottedLine
       signer_consented
       signer_signed
       signer_declined
+      signature_request_voided
       signature_request_sealed
       signature_request_completed
       archive_resealed

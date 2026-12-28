@@ -290,17 +290,7 @@ module DottedLine
             fit: [ width, height ]
           )
         elsif field.value.present?
-          font_size = [ [ height * 0.6, 8 ].max, 24 ].min
-          pdf.text_box(
-            field.value.to_s,
-            at: [ ox + 2, oy + height ],
-            width: [ width - 4, 1 ].max,
-            height:,
-            size: font_size,
-            overflow: :shrink_to_fit,
-            min_font_size: 1,
-            valign: :center
-          )
+          draw_fitted_text(pdf, field.value.to_s, ox, oy, width, height, size: [ [ height * 0.6, 8 ].max, 24 ].min)
         end
       end
 
@@ -319,13 +309,20 @@ module DottedLine
       def draw_text_field(pdf, text, ox, oy, width, height)
         return if text.blank?
 
-        font_size = [ [ height * 0.55, 8 ].max, 14 ].min
+        draw_fitted_text(pdf, text, ox, oy, width, height, size: [ [ height * 0.55, 8 ].max, 14 ].min)
+      end
+
+      # Prawn raises CannotFit, instead of shrinking, when one character is wider than the box.
+      def draw_fitted_text(pdf, text, ox, oy, width, height, size:)
+        inner_width = [ width - 4, 1 ].max
+        widest_character = text.each_char.map { |char| pdf.width_of(char, size: 1) }.max
+
         pdf.text_box(
           text,
           at: [ ox + 2, oy + height ],
-          width: [ width - 4, 1 ].max,
+          width: inner_width,
           height:,
-          size: font_size,
+          size: [ size, (inner_width - 0.001) / widest_character ].min.floor(2),
           overflow: :shrink_to_fit,
           min_font_size: 1,
           valign: :center

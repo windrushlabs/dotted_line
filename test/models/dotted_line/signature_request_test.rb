@@ -122,6 +122,8 @@ module DottedLine
         consented: true,
         ip_address: "192.0.2.11"
       )
+      assert_empty ActionMailer::Base.deliveries
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
 
       assert signature_request.reload.completed?
       assert signature_request.signed_pdf.attached?
@@ -162,6 +164,21 @@ module DottedLine
       assert signature_request.reload.completed?
     end
 
+    test "send_out! refuses a layered PDF that the default stamper cannot rebuild but the qpdf stamper can" do
+      signature_request = dotted_line_signature_requests(:draft_nda)
+      layered_pdf = Prawn::Document.new { |doc| doc.renderer.state.store.root.data[:OCProperties] = { OCGs: [], D: {} } }.render
+      signature_request.original_pdf.attach(io: StringIO.new(layered_pdf), filename: "layered.pdf", content_type: "application/pdf")
+      signature_request.save!
+
+      assert_raises(SigningError) { signature_request.send_out! }
+      assert signature_request.reload.draft?
+      assert_empty ActionMailer::Base.deliveries
+
+      DottedLine.configure { |config| config.pdf_stamper = PdfStampers::Qpdf.new }
+      signature_request.send_out!
+      assert signature_request.reload.sent?
+    end
+
     test "decline transitions signature request to declined, emits notification, and blocks further signing" do
       signature_request = dotted_line_signature_requests(:draft_nda)
       attach_sample_pdf(signature_request, :original_pdf)
@@ -188,6 +205,46 @@ module DottedLine
       end
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+    end
+
+    test "void! closes a sent request to its signers and records who voided it" do
+      signature_request = dotted_line_signature_requests(:draft_nda)
+      attach_sample_pdf(signature_request, :original_pdf)
+      signature_request.save!
+      alex = dotted_line_signers(:alex)
+      bo = dotted_line_signers(:bo)
+      signature_request.send_out!
+      alex.complete_signing!(field_values: {}, consented: true)
+
+      voided_events = []
+      subscriber = ActiveSupport::Notifications.subscribe("dotted_line.signature_request.voided") { |*args| voided_events << args.last }
+
+      signature_request.void!(actor_email: "admin@example.com", ip_address: "192.0.2.1")
+
+      assert signature_request.reload.voided?
+      assert_nil Signer.find_by_raw_token(alex.issue_token!)
+      assert_equal "admin@example.com", signature_request.audit_events.last.actor_email
+      assert signature_request.audit_events.last.signature_request_voided?
+      assert signature_request.verify_audit_chain
+      assert_equal [ signature_request.id ], voided_events.pluck(:signature_request_id)
+
+      assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+        assert_raises(SigningError) { bo.complete_signing!(field_values: {}, consented: true) }
+        assert_raises(SigningError) { bo.resend_invitation! }
+      end
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+    end
+
+    test "void! refuses a request that is not out for signing or that everyone has signed" do
+      signature_request = dotted_line_signature_requests(:draft_nda)
+      assert_raises(SigningError) { signature_request.void! }
+
+      signature_request.update!(status: "sent")
+      signature_request.signers.each { |signer| signer.update!(status: "signed", signed_at: Time.current) }
+
+      assert_raises(SigningError) { signature_request.void! }
+      assert signature_request.reload.sent?
     end
 
     test "audit events are append-only and chain detects tampering" do
@@ -256,6 +313,22 @@ module DottedLine
       assert signature_request.reload.completed?
       assert signature_request.signed_pdf.attached?
       assert signature_request.verify_audit_chain
+    end
+
+    test "finalize_completion! prints a failed audit chain when the record was changed before sealing" do
+      signature_request = dotted_line_signature_requests(:quick_consent)
+      attach_sample_pdf(signature_request, :original_pdf)
+      signature_request.save!
+      signer = dotted_line_signers(:otp_signer)
+      signer.update!(auth_mode: "email_link")
+      signature_request.send_out!
+      signer.complete_signing!(field_values: {}, consented: true, finalize: false)
+      AuditEvent.where(signature_request:, event_type: "signer_signed").update_all(actor_email: "tampered@example.com")
+
+      signature_request.finalize_completion!
+
+      certificate = PDF::Reader.new(StringIO.new(signature_request.signed_pdf.download)).pages.last.text
+      assert_includes certificate, "Audit Chain Integrity: Verification Failed"
     end
 
     test "resend_invitation! rotates the signing token and only works for a signer waiting to sign" do

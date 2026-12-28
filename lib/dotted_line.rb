@@ -7,6 +7,7 @@ module DottedLine
   class ConfigurationError < Error; end
   class SigningError < Error; end
   class TsaError < Error; end
+  class DeliveryError < Error; end
 
   class << self
     def configuration

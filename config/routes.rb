@@ -18,6 +18,7 @@ DottedLine::Engine.routes.draw do
       get :checksums
       get :verification_bundle
       post :send_out
+      post :void
       post :seal
       post :seal_with_collector_key
       post :reseal_archive

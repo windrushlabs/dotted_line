@@ -23,7 +23,8 @@ module DottedLine
     def dotted_line_pdfjs_wasm_assets
       {
         "jbig2.wasm" => asset_path("dotted_line/vendor/wasm/jbig2.wasm"),
-        "openjpeg.wasm" => asset_path("dotted_line/vendor/wasm/openjpeg.wasm")
+        "openjpeg.wasm" => asset_path("dotted_line/vendor/wasm/openjpeg.wasm"),
+        **Engine.pdfjs_cmaps.to_h { |path| [ File.basename(path), asset_path(path) ] }
       }
     end
 
